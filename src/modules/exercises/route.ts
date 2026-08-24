@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authenticate, requireCoach } from '../../shared/auth/guard.js';
+import { errorResponses } from '../../shared/http/openapi.js';
 import { createExercisesRepository } from './repository.js';
 import {
   createExerciseBodySchema,
@@ -23,10 +24,12 @@ export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['exercises'],
+        operationId: 'listExercises',
         summary: 'List exercises visible to the authenticated coach',
+        description: 'Open to both coach and athlete callers; each sees their own custom exercises plus the global catalog.',
         security: [{ bearerAuth: [] }],
         querystring: listExercisesQuerySchema,
-        response: { 200: exerciseListResponseSchema },
+        response: { 200: exerciseListResponseSchema, ...errorResponses(401) },
       },
     },
     async (request) => service.list(request.user.coachId ?? null, request.query),
@@ -38,10 +41,11 @@ export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['exercises'],
+        operationId: 'getExercise',
         summary: 'Get one exercise visible to the authenticated coach',
         security: [{ bearerAuth: [] }],
         params: exerciseIdParamsSchema,
-        response: { 200: exerciseSchema },
+        response: { 200: exerciseSchema, ...errorResponses(401, 404) },
       },
     },
     async (request) => service.getById(request.user.coachId ?? null, request.params.id),
@@ -53,10 +57,11 @@ export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['exercises'],
+        operationId: 'createExercise',
         summary: 'Create a custom exercise owned by the authenticated coach',
         security: [{ bearerAuth: [] }],
         body: createExerciseBodySchema,
-        response: { 201: exerciseSchema },
+        response: { 201: exerciseSchema, ...errorResponses(401, 403, 422) },
       },
     },
     async (request, reply) => {
@@ -73,11 +78,13 @@ export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['exercises'],
+        operationId: 'updateExercise',
         summary: "Update the authenticated coach's own custom exercise",
+        description: 'Global (non-owned) exercises are immutable and fail with 403.',
         security: [{ bearerAuth: [] }],
         params: exerciseIdParamsSchema,
         body: updateExerciseBodySchema,
-        response: { 200: exerciseSchema },
+        response: { 200: exerciseSchema, ...errorResponses(401, 403, 404, 422) },
       },
     },
     async (request) => {
@@ -93,10 +100,12 @@ export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['exercises'],
+        operationId: 'deleteExercise',
         summary: "Soft delete the authenticated coach's own custom exercise",
+        description: 'Global (non-owned) exercises are immutable and fail with 403.',
         security: [{ bearerAuth: [] }],
         params: exerciseIdParamsSchema,
-        response: { 204: z.null() },
+        response: { 204: z.null(), ...errorResponses(401, 403, 404) },
       },
     },
     async (request, reply) => {
