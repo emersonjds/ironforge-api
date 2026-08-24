@@ -1,5 +1,135 @@
-# IronForge API
+<div align="center">
 
-Backend of the IronForge platform, serving both the coach web panel (`ironforge-web`) and the athlete mobile app (`ironforge`).
+# ⚙️ IronForge API
 
-Proprietary software. See [LICENSE](./LICENSE).
+**O backend que conecta o personal e o aluno — um contrato, dois clientes.**
+
+API REST que serve o painel web do personal ([`ironforge-web`](../ironforge-web)) e o app do aluno ([`ironforge`](../ironforge)), com contrato OpenAPI gerado do próprio servidor.
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Node-22_LTS-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node" />
+  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Fastify-5-000000?style=for-the-badge&logo=fastify&logoColor=white" alt="Fastify" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Drizzle-0.45-C5F74F?style=flat-square&logo=drizzle&logoColor=black" alt="Drizzle" />
+  <img src="https://img.shields.io/badge/Zod-4-3E67B1?style=flat-square&logo=zod&logoColor=white" alt="Zod" />
+  <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?style=flat-square&logo=openapiinitiative&logoColor=white" alt="OpenAPI" />
+  <img src="https://img.shields.io/badge/Vitest-4-6E9F18?style=flat-square&logo=vitest&logoColor=white" alt="Vitest" />
+  <img src="https://img.shields.io/badge/tests-65_passed-2EA043?style=flat-square&logo=vitest&logoColor=white" alt="Tests" />
+  <img src="https://img.shields.io/badge/coverage-91.5%25-2EA043?style=flat-square&logo=vitest&logoColor=white" alt="Coverage" />
+  <img src="https://img.shields.io/badge/license-Proprietary-555?style=flat-square" alt="License" />
+</p>
+
+</div>
+
+## Como rodar do zero
+
+Pré-requisitos: **Node 22+**, **pnpm 10+** e **Docker**.
+
+```bash
+pnpm install
+cp .env.example .env
+docker compose up -d          # Postgres 16 em localhost:5432
+pnpm db:migrate               # aplica as migrations
+pnpm db:seed                  # popula o catálogo global de exercícios
+pnpm dev                      # API em http://localhost:3333
+```
+
+Swagger UI: **http://localhost:3333/docs** · Health check: `GET /health`
+
+Para rodar os testes é preciso um banco separado, criado uma única vez:
+
+```bash
+docker exec ironforge-postgres psql -U ironforge -d postgres -c "create database ironforge_test"
+pnpm test
+```
+
+## Comandos
+
+| Comando | O que faz |
+|---|---|
+| `pnpm dev` | Sobe a API com reload |
+| `pnpm typecheck` | Checagem de tipos |
+| `pnpm lint` | ESLint |
+| `pnpm test` | Testes de integração contra Postgres real |
+| `pnpm test:coverage` | Testes com relatório de cobertura |
+| `pnpm db:generate` | Gera migration a partir do schema Drizzle |
+| `pnpm db:migrate` | Aplica as migrations |
+| `pnpm db:seed` | Popula o catálogo global de exercícios |
+| `pnpm db:studio` | Drizzle Studio |
+| `pnpm openapi:generate` | Regenera `docs/openapi.json` |
+| `pnpm build` / `pnpm start` | Compila e roda em produção |
+
+## Estrutura
+
+```
+src/
+  modules/            um vertical slice por domínio
+    auth/             registro, login, rotação de refresh token
+    coaches/          perfil do personal e página pública
+    athletes/         alunos, convites, limite de plano
+    exercises/        catálogo global e exercícios customizados
+    plan-templates/   fichas editáveis do personal
+    assignments/      atribuição como snapshot congelado
+    sessions/         execução, sets, histórico de carga e PR
+  shared/
+    config/           env validado no boot
+    db/               client e schema Drizzle
+    auth/             hash de senha, tokens, guards
+    tenancy/          transação com contexto de tenant
+    http/             app Fastify, tratamento de erro
+    domain/           enums e schemas Zod compartilhados
+tests/integration/    um arquivo por módulo, banco real
+drizzle/              migrations versionadas
+docs/                 spec e contrato OpenAPI
+```
+
+Cada módulo segue a mesma divisão: `route.ts` só faz HTTP e declara os schemas Zod que geram o OpenAPI, `service.ts` tem a regra de negócio e não conhece Fastify, `repository.ts` é o único lugar com Drizzle.
+
+## O contrato é o OpenAPI
+
+Os schemas Zod das rotas geram `docs/openapi.json`. Web e app produzem seu SDK tipado a partir desse arquivo — uma mudança de contrato quebra o build deles, não o runtime do usuário. Toda rota nova regenera o contrato no mesmo commit:
+
+```bash
+pnpm openapi:generate
+```
+
+## Isolamento entre personais
+
+Um personal nunca enxerga aluno de outro, e a garantia tem três camadas:
+
+1. **Guard de aplicação** — o `coachId` vem exclusivamente do JWT verificado, nunca de header, query ou body.
+2. **Filtro no repositório** — toda query com escopo de coach filtra por `coachId` no `WHERE`.
+3. **Row-Level Security** — policies no Postgres como rede de segurança contra bug nas camadas acima.
+
+O contexto do tenant é definido com `set_config('app.current_coach_id', …, true)` **dentro da transação**. Com PgBouncer em transaction mode, um `SET` de sessão vazaria para a próxima requisição que pegasse a mesma conexão do pool — `tests/integration/tenancy.test.ts` cobre exatamente esse cenário.
+
+Recurso de outro tenant responde **404**, nunca 403: um 403 confirmaria que o id existe.
+
+## Regras de domínio que sustentam o produto
+
+- **Identidades paralelas, não coluna `role`.** `users` é a identidade; `coach_profiles` e `athlete_profiles` penduram nela. A mesma pessoa pode ser personal e aluno.
+- **Template → snapshot.** O personal edita `plan_templates`; o aluno recebe `assigned_plans`, uma cópia congelada. Editar o template nunca altera plano já atribuído.
+- **Histórico indexado por exercício.** A carga registrada aponta para `exerciseId`, jamais para a posição na ficha — é o que faz o histórico sobreviver a troca e arquivamento de plano.
+- **Aquecimento não é carga de trabalho.** Set do tipo `warmup` fica fora do histórico e do cálculo de recorde.
+- **Soft delete** em tudo que tem histórico, com FK `ON DELETE RESTRICT`.
+
+## Testes
+
+A aposta é **teste de integração**: cada caso sobe o app com `app.inject` e bate em Postgres de verdade, exercitando roteamento, validação Zod, guard de autenticação, transação de tenancy e SQL de uma só vez. Não há mock de banco.
+
+Todo módulo cobre o caminho feliz, a fronteira de isolamento entre tenants, cada regra de negócio da spec, e as rejeições de payload inválido e requisição sem token.
+
+## Documentação
+
+- [`docs/specs/backend-foundation.md`](./docs/specs/backend-foundation.md) — arquitetura e módulos
+- [`docs/openapi.json`](./docs/openapi.json) — contrato gerado, consumido por web e app
+- ADRs 0001–0006 em [`../ironforge-web/docs/adr/`](../ironforge-web/docs/adr/)
+- Modelo de domínio canônico em [`../ironforge/docs/07-data-model-v2.md`](../ironforge/docs/07-data-model-v2.md)
+
+## Licença
+
+Software proprietário. Copyright © 2026 Emerson Silva. Uso, cópia, modificação ou distribuição não autorizados constituem infração civil e criminal sob as Leis 9.610/1998 e 9.609/1998 e o art. 184 do Código Penal. Ver [LICENSE](./LICENSE).

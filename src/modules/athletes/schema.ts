@@ -1,0 +1,62 @@
+import { z } from 'zod';
+import {
+  experienceSchema,
+  goalSchema,
+  relationStatusSchema,
+  unitSystemSchema,
+} from '../../shared/domain/enums.js';
+
+export const athleteListQuerySchema = z.object({
+  status: relationStatusSchema.optional(),
+});
+
+export const athleteSchema = z.object({
+  id: z.uuid(),
+  email: z.email(),
+  displayName: z.string(),
+  avatarUrl: z.string().nullable(),
+  status: relationStatusSchema,
+  goal: goalSchema,
+  experienceLevel: experienceSchema,
+  unitSystem: unitSystemSchema,
+  bodyweightKg: z.number().nullable(),
+  restrictions: z.array(z.string()),
+  startedAt: z.date(),
+  terminatedAt: z.date().nullable(),
+});
+
+export const athleteParamsSchema = z.object({ id: z.uuid() });
+
+export const updateAthleteBodySchema = z.object({
+  goal: goalSchema.optional(),
+  experienceLevel: experienceSchema.optional(),
+  unitSystem: unitSystemSchema.optional(),
+  bodyweightKg: z.number().positive().max(500).nullable().optional(),
+  restrictions: z.array(z.string()).optional(),
+});
+
+export const createInviteBodySchema = z.object({
+  email: z.email().optional(),
+});
+
+export const inviteResponseSchema = z.object({
+  id: z.uuid(),
+  token: z.string(),
+  deepLink: z.string(),
+  email: z.email().nullable(),
+  expiresAt: z.date(),
+});
+
+export const pendingInviteSchema = z.object({
+  id: z.uuid(),
+  email: z.email().nullable(),
+  expiresAt: z.date(),
+  createdAt: z.date(),
+});
+
+export const inviteParamsSchema = z.object({ id: z.uuid() });
+
+export type AthleteListQuery = z.infer<typeof athleteListQuerySchema>;
+export type UpdateAthleteBody = z.infer<typeof updateAthleteBodySchema>;
+export type CreateInviteBody = z.infer<typeof createInviteBodySchema>;
+export type AthleteView = z.infer<typeof athleteSchema>;
