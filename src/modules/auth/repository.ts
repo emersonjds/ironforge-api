@@ -11,6 +11,13 @@ import {
 
 export type UserRecord = typeof users.$inferSelect;
 
+export class InviteAlreadyAcceptedError extends Error {
+  constructor() {
+    super('Invite was already accepted.');
+    this.name = 'InviteAlreadyAcceptedError';
+  }
+}
+
 export function createAuthRepository(db: Database) {
   return {
     async findUserByEmail(email: string) {
@@ -128,10 +135,15 @@ export function createAuthRepository(db: Database) {
         }
 
         if (input.inviteId) {
-          await tx
+          const accepted = await tx
             .update(athleteInvites)
             .set({ acceptedAt: new Date(), acceptedBy: user!.id })
-            .where(eq(athleteInvites.id, input.inviteId));
+            .where(and(eq(athleteInvites.id, input.inviteId), isNull(athleteInvites.acceptedAt)))
+            .returning({ id: athleteInvites.id });
+
+          if (accepted.length === 0) {
+            throw new InviteAlreadyAcceptedError();
+          }
         }
 
         return user!;
@@ -160,10 +172,17 @@ export function createAuthRepository(db: Database) {
     },
 
     async revokeToken(id: string, replacedBy: string | null) {
-      await db
+      const rows = await db
         .update(refreshTokens)
         .set({ revokedAt: new Date(), replacedBy })
-        .where(eq(refreshTokens.id, id));
+        .where(and(eq(refreshTokens.id, id), isNull(refreshTokens.revokedAt)))
+        .returning({ id: refreshTokens.id });
+
+      return rows.length > 0;
+    },
+
+    async setReplacedBy(id: string, replacedBy: string) {
+      await db.update(refreshTokens).set({ replacedBy }).where(eq(refreshTokens.id, id));
     },
 
     async revokeFamily(familyId: string) {
