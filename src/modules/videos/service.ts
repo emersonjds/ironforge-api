@@ -212,52 +212,34 @@ export function createVideosService(deps: {
       return repository.linkDemo({
         exerciseId,
         videoId: body.videoId,
+        coachId,
         isPrimary: body.isPrimary,
         coachNote: body.coachNote,
-        ownerCoachId: video.coachId,
       });
     },
 
     async updateDemo(coachId: string, exerciseId: string, videoId: string, body: UpdateDemoBody) {
-      const demo = await repository.findDemo(exerciseId, videoId);
-      const video = demo ? await repository.findVisible(coachId, videoId) : undefined;
+      const demo = await repository.findOwnDemo(exerciseId, videoId, coachId);
 
-      if (!demo || !video) {
+      if (!demo) {
         throw new NotFoundError('DEMO_NOT_FOUND', 'Demo link not found.');
-      }
-
-      if (video.coachId === null) {
-        throw new ForbiddenError(
-          'PLATFORM_VIDEO_IMMUTABLE',
-          'Platform catalog demos cannot be changed.',
-        );
       }
 
       return repository.linkDemo({
         exerciseId,
         videoId,
+        coachId,
         isPrimary: body.isPrimary ?? demo.isPrimary,
         coachNote: body.coachNote === undefined ? demo.coachNote : body.coachNote,
-        ownerCoachId: video.coachId,
       });
     },
 
     async unlinkDemo(coachId: string, exerciseId: string, videoId: string) {
-      const demo = await repository.findDemo(exerciseId, videoId);
-      const video = demo ? await repository.findVisible(coachId, videoId) : undefined;
-
-      if (!demo || !video) {
+      if (!(await repository.findOwnDemo(exerciseId, videoId, coachId))) {
         throw new NotFoundError('DEMO_NOT_FOUND', 'Demo link not found.');
       }
 
-      if (video.coachId === null) {
-        throw new ForbiddenError(
-          'PLATFORM_VIDEO_IMMUTABLE',
-          'Platform catalog demos cannot be changed.',
-        );
-      }
-
-      await repository.unlinkDemo(exerciseId, videoId);
+      await repository.unlinkDemo(exerciseId, videoId, coachId);
     },
 
     async listDemos(
@@ -278,7 +260,7 @@ export function createVideosService(deps: {
       const rows = await repository.listDemos(exerciseId, coachId, performerGender);
 
       return Promise.all(
-        rows.map(async ({ demo, video }) => ({
+        rows.map(async ({ demo, video, coach }) => ({
           exerciseId: demo.exerciseId,
           videoId: demo.videoId,
           isPrimary: demo.isPrimary,
@@ -287,6 +269,7 @@ export function createVideosService(deps: {
           source: video.source,
           performerGender: video.performerGender,
           ownedByCoach: video.coachId !== null,
+          coach: coach?.id ? { id: coach.id, name: coach.name, avatarUrl: coach.avatarUrl } : null,
           playback: await resolvePlayback(video),
         })),
       );

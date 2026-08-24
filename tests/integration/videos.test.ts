@@ -271,6 +271,120 @@ describe('videos', () => {
     expect(demos.json()).toHaveLength(0);
   });
 
+  it('keeps one coach note off another coach athletes when both use a platform video', async () => {
+    const schema = await import('../../src/shared/db/schema/index.js');
+    const exerciseId = await seedGlobalExercise();
+
+    const [platform] = await db
+      .insert(schema.videos)
+      .values({
+        coachId: null,
+        source: 'youtube',
+        title: 'Platform demo',
+        status: 'ready',
+        youtubeVideoId: 'XSza8hVTlmM',
+      })
+      .returning({ id: schema.videos.id });
+
+    const coachA = await registerCoach(app, { email: 'a@ironforge.test', slug: 'coach-a' });
+    const coachB = await registerCoach(app, { email: 'b@ironforge.test', slug: 'coach-b' });
+
+    for (const [coach, note] of [
+      [coachA, 'Pega mais aberta'],
+      [coachB, 'Pega mais fechada'],
+    ] as const) {
+      const linked = await app.inject({
+        method: 'POST',
+        url: `/exercises/${exerciseId}/demos`,
+        headers: bearer(coach.accessToken),
+        payload: { videoId: platform!.id, isPrimary: true, coachNote: note },
+      });
+
+      expect(linked.statusCode).toBe(201);
+    }
+
+    const seenByA = await app.inject({
+      method: 'GET',
+      url: `/exercises/${exerciseId}/demos`,
+      headers: bearer(coachA.accessToken),
+    });
+
+    const notes = seenByA.json().map((demo: { coachNote: string | null }) => demo.coachNote);
+
+    expect(notes).toContain('Pega mais aberta');
+    expect(notes).not.toContain('Pega mais fechada');
+  });
+
+  it('does not let a coach touch the platform demo link', async () => {
+    const schema = await import('../../src/shared/db/schema/index.js');
+    const exerciseId = await seedGlobalExercise();
+    const coach = await registerCoach(app);
+
+    const [platform] = await db
+      .insert(schema.videos)
+      .values({
+        coachId: null,
+        source: 'youtube',
+        title: 'Platform demo',
+        status: 'ready',
+        youtubeVideoId: 'XSza8hVTlmM',
+      })
+      .returning({ id: schema.videos.id });
+
+    await db
+      .insert(schema.exerciseDemos)
+      .values({ exerciseId, videoId: platform!.id, coachId: null, isPrimary: true });
+
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/exercises/${exerciseId}/demos/${platform!.id}`,
+      headers: bearer(coach.accessToken),
+      payload: { coachNote: 'Hijacked note', isPrimary: false },
+    });
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/exercises/${exerciseId}/demos/${platform!.id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(patched.statusCode).toBe(404);
+    expect(deleted.statusCode).toBe(404);
+
+    const [survivor] = await db.select().from(schema.exerciseDemos);
+
+    expect(survivor).toMatchObject({ coachId: null, isPrimary: true, coachNote: null });
+  });
+
+  it('names the coach behind their own demo so the app can badge it', async () => {
+    const exerciseId = await seedGlobalExercise();
+    const coach = await registerCoach(app, { displayName: 'Joao Personal' });
+
+    const video = await app.inject({
+      method: 'POST',
+      url: '/videos/youtube',
+      headers: bearer(coach.accessToken),
+      payload: { url: 'https://youtu.be/rT7DgCr-3pg', title: 'Minha execucao' },
+    });
+
+    await app.inject({
+      method: 'POST',
+      url: `/exercises/${exerciseId}/demos`,
+      headers: bearer(coach.accessToken),
+      payload: { videoId: video.json().id, isPrimary: true },
+    });
+
+    const demos = await app.inject({
+      method: 'GET',
+      url: `/exercises/${exerciseId}/demos`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(demos.json()[0]).toMatchObject({
+      ownedByCoach: true,
+      coach: { name: 'Joao Personal' },
+    });
+  });
+
   it('refuses to change a platform video', async () => {
     const coach = await registerCoach(app);
     const schema = await import('../../src/shared/db/schema/index.js');

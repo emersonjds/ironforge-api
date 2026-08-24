@@ -322,24 +322,35 @@ describe('video policies', () => {
     ).rejects.toThrow(/row-level security/i);
   });
 
-  it('refuses to link a demo to a platform video', async () => {
+  it('refuses to create a demo link owned by the platform', async () => {
     await expect(
       asAppRole(
         coachA,
-        (tx) => tx`insert into exercise_demos (exercise_id, video_id, is_primary)
-                   values (${exerciseId}, ${platformVideo}, true)`,
+        (tx) => tx`insert into exercise_demos (exercise_id, video_id, coach_id, is_primary)
+                   values (${exerciseId}, ${platformVideo}, null, true)`,
       ),
     ).rejects.toThrow(/row-level security/i);
   });
 
-  it('allows linking a demo to an own video', async () => {
+  it('refuses to create a demo link owned by another coach', async () => {
+    await expect(
+      asAppRole(
+        coachA,
+        (tx) => tx`insert into exercise_demos (exercise_id, video_id, coach_id, is_primary)
+                   values (${exerciseId}, ${coachVideo}, ${coachB}, true)`,
+      ),
+    ).rejects.toThrow(/row-level security/i);
+  });
+
+  it('allows a coach to link the platform video under their own note', async () => {
     const rows = await asAppRole(
       coachA,
-      (tx) => tx`insert into exercise_demos (exercise_id, video_id, is_primary)
-                 values (${exerciseId}, ${coachVideo}, true) returning video_id`,
+      (tx) => tx`insert into exercise_demos (exercise_id, video_id, coach_id, is_primary, coach_note)
+                 values (${exerciseId}, ${platformVideo}, ${coachA}, true, 'Pega aberta')
+                 returning video_id, coach_id`,
     );
 
-    expect(rows[0]!.video_id).toBe(coachVideo);
+    expect(rows[0]!.coach_id).toBe(coachA);
   });
 });
 

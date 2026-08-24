@@ -32,9 +32,10 @@ Pré-requisitos: **Node 22+**, **pnpm 10+** e **Docker**.
 ```bash
 pnpm install
 cp .env.example .env
-docker compose up -d          # Postgres 16 em localhost:5432
+docker compose up -d          # Postgres 16 em :5432 e MinIO em :9000
 pnpm db:migrate               # aplica as migrations
 pnpm db:seed                  # popula o catálogo global de exercícios
+pnpm db:seed:demos            # vincula os vídeos de demonstração aos exercícios
 pnpm dev                      # API em http://localhost:3333
 ```
 
@@ -59,6 +60,8 @@ pnpm test
 | `pnpm db:generate` | Gera migration a partir do schema Drizzle |
 | `pnpm db:migrate` | Aplica as migrations |
 | `pnpm db:seed` | Popula o catálogo global de exercícios |
+| `pnpm db:seed:demos` | Vincula os vídeos de demonstração ao catálogo |
+| `pnpm check:storage` | Testa upload e download assinados contra o storage |
 | `pnpm db:studio` | Drizzle Studio |
 | `pnpm openapi:generate` | Regenera `docs/openapi.json` |
 | `pnpm build` / `pnpm start` | Compila e roda em produção |
@@ -75,6 +78,7 @@ src/
     plan-templates/   fichas editáveis do personal
     assignments/      atribuição como snapshot congelado
     sessions/         execução, sets, histórico de carga e PR
+    videos/           biblioteca de vídeo e demonstrações por exercício
   shared/
     config/           env validado no boot
     db/               client e schema Drizzle
@@ -108,6 +112,16 @@ Um personal nunca enxerga aluno de outro, e a garantia tem três camadas:
 O contexto do tenant é definido com `set_config('app.current_coach_id', …, true)` **dentro da transação**. Com PgBouncer em transaction mode, um `SET` de sessão vazaria para a próxima requisição que pegasse a mesma conexão do pool — `tests/integration/tenancy.test.ts` cobre exatamente esse cenário.
 
 Recurso de outro tenant responde **404**, nunca 403: um 403 confirmaria que o id existe.
+
+## Vídeo: o aluno vê o movimento antes de executar
+
+Um vídeo entra na biblioteca do personal por dois caminhos. **Link do YouTube** leva cinco segundos e já nasce pronto para tocar. **Arquivo próprio** passa por URL pré-assinada: o cliente pede a URL, envia o binário direto para o storage e confirma — **o arquivo nunca atravessa a API**.
+
+O servidor devolve um objeto `playback` já resolvido (embed do YouTube, URL assinada de arquivo, ou o motivo da indisponibilidade), então nenhum cliente monta URL de vídeo na mão.
+
+Ao tocar num exercício da ficha, o aluno recebe **primeiro a demonstração do próprio personal**, depois o catálogo da plataforma — que já vem com 37 vídeos curados cobrindo os exercícios mais comuns. O aluno segue o treinador dele, não um vídeo genérico.
+
+Sem storage configurado, só o upload responde `503 STORAGE_UNAVAILABLE`; YouTube, vínculos e reprodução seguem funcionando.
 
 ## Regras de domínio que sustentam o produto
 

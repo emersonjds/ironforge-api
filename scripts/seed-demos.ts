@@ -46,15 +46,27 @@ for (const demo of PLATFORM_DEMOS) {
         .returning({ id: videos.id })
     )[0]!.id;
 
-  await db
-    .insert(exerciseDemos)
-    .values({
+  const [linkedAlready] = await db
+    .select({ id: exerciseDemos.id })
+    .from(exerciseDemos)
+    .where(
+      and(
+        eq(exerciseDemos.exerciseId, exercise.id),
+        eq(exerciseDemos.videoId, videoId),
+        isNull(exerciseDemos.coachId),
+      ),
+    )
+    .limit(1);
+
+  if (!linkedAlready) {
+    await db.insert(exerciseDemos).values({
       exerciseId: exercise.id,
       videoId,
+      coachId: null,
       isPrimary: demo.isPrimary ?? true,
       coachNote: demo.coachNote ?? null,
-    })
-    .onConflictDoNothing();
+    });
+  }
 
   linked += 1;
 }

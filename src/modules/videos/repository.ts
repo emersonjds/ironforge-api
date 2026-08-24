@@ -1,6 +1,12 @@
 import { and, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
-import { athleteProfiles, exerciseDemos, exercises, videos } from '../../shared/db/schema/index.js';
+import {
+  athleteProfiles,
+  exerciseDemos,
+  exercises,
+  users,
+  videos,
+} from '../../shared/db/schema/index.js';
 import type { ListVideosQuery } from './schema.js';
 
 export type VideoRecord = typeof videos.$inferSelect;
@@ -124,9 +130,9 @@ export function createVideosRepository(db: Database) {
     linkDemo(input: {
       exerciseId: string;
       videoId: string;
+      coachId: string;
       isPrimary: boolean;
       coachNote: string | null;
-      ownerCoachId: string | null;
     }) {
       return db.transaction(async (tx) => {
         if (input.isPrimary) {
@@ -136,7 +142,7 @@ export function createVideosRepository(db: Database) {
             .where(
               and(
                 eq(exerciseDemos.exerciseId, input.exerciseId),
-                sql`exists (select 1 from ${videos} v where v.id = ${exerciseDemos.videoId} and v.coach_id is not distinct from ${input.ownerCoachId})`,
+                eq(exerciseDemos.coachId, input.coachId),
               ),
             );
         }
@@ -146,11 +152,12 @@ export function createVideosRepository(db: Database) {
           .values({
             exerciseId: input.exerciseId,
             videoId: input.videoId,
+            coachId: input.coachId,
             isPrimary: input.isPrimary,
             coachNote: input.coachNote,
           })
           .onConflictDoUpdate({
-            target: [exerciseDemos.exerciseId, exerciseDemos.videoId],
+            target: [exerciseDemos.exerciseId, exerciseDemos.videoId, exerciseDemos.coachId],
             set: { isPrimary: input.isPrimary, coachNote: input.coachNote },
           })
           .returning();
@@ -159,20 +166,32 @@ export function createVideosRepository(db: Database) {
       });
     },
 
-    async findDemo(exerciseId: string, videoId: string) {
+    async findOwnDemo(exerciseId: string, videoId: string, coachId: string) {
       const [row] = await db
         .select()
         .from(exerciseDemos)
-        .where(and(eq(exerciseDemos.exerciseId, exerciseId), eq(exerciseDemos.videoId, videoId)))
+        .where(
+          and(
+            eq(exerciseDemos.exerciseId, exerciseId),
+            eq(exerciseDemos.videoId, videoId),
+            eq(exerciseDemos.coachId, coachId),
+          ),
+        )
         .limit(1);
 
       return row;
     },
 
-    async unlinkDemo(exerciseId: string, videoId: string) {
+    async unlinkDemo(exerciseId: string, videoId: string, coachId: string) {
       await db
         .delete(exerciseDemos)
-        .where(and(eq(exerciseDemos.exerciseId, exerciseId), eq(exerciseDemos.videoId, videoId)));
+        .where(
+          and(
+            eq(exerciseDemos.exerciseId, exerciseId),
+            eq(exerciseDemos.videoId, videoId),
+            eq(exerciseDemos.coachId, coachId),
+          ),
+        );
     },
 
     listDemos(exerciseId: string, coachId: string | null, performerGender?: string) {
@@ -180,7 +199,9 @@ export function createVideosRepository(db: Database) {
         eq(exerciseDemos.exerciseId, exerciseId),
         isNull(videos.deletedAt),
         eq(videos.status, 'ready'),
-        coachId ? or(isNull(videos.coachId), eq(videos.coachId, coachId)) : isNull(videos.coachId),
+        coachId
+          ? or(isNull(exerciseDemos.coachId), eq(exerciseDemos.coachId, coachId))
+          : isNull(exerciseDemos.coachId),
       ];
 
       if (performerGender) {
@@ -190,12 +211,17 @@ export function createVideosRepository(db: Database) {
       }
 
       return db
-        .select({ demo: exerciseDemos, video: videos })
+        .select({
+          demo: exerciseDemos,
+          video: videos,
+          coach: { id: users.id, name: users.displayName, avatarUrl: users.avatarUrl },
+        })
         .from(exerciseDemos)
         .innerJoin(videos, eq(videos.id, exerciseDemos.videoId))
+        .leftJoin(users, eq(users.id, videos.coachId))
         .where(and(...filters))
         .orderBy(
-          sql`case when ${videos.coachId} is not null then 0 else 1 end`,
+          sql`case when ${exerciseDemos.coachId} is not null then 0 else 1 end`,
           sql`case when ${exerciseDemos.isPrimary} then 0 else 1 end`,
           desc(exerciseDemos.createdAt),
         );
