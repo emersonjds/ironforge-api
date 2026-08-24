@@ -1,0 +1,220 @@
+import { describe, expect, it } from 'vitest';
+import { bearer, createTestApp, registerAthlete, registerCoach } from '../helpers/app.js';
+
+const { app } = await createTestApp();
+
+async function inviteAndRegisterAthlete(
+  coachToken: string,
+  overrides: { email?: string; displayName?: string } = {},
+) {
+  const invite = await app.inject({
+    method: 'POST',
+    url: '/athletes/invites',
+    headers: bearer(coachToken),
+    payload: {},
+  });
+
+  const athlete = await registerAthlete(app, {
+    email: overrides.email ?? 'athlete@ironforge.test',
+    displayName: overrides.displayName,
+    inviteToken: invite.json().token,
+  });
+
+  return { invite, athlete };
+}
+
+describe('athletes', () => {
+  it('completes the invite flow and lists the athlete as active', async () => {
+    const coach = await registerCoach(app);
+
+    const { invite, athlete } = await inviteAndRegisterAthlete(coach.accessToken);
+
+    expect(invite.statusCode).toBe(201);
+    expect(invite.json().deepLink).toBe(`ironforge://invite/${invite.json().token}`);
+
+    const list = await app.inject({
+      method: 'GET',
+      url: '/athletes',
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toMatchObject([
+      { id: athlete.user.id, email: 'athlete@ironforge.test', status: 'active' },
+    ]);
+  });
+
+  it('filters the athlete list by status', async () => {
+    const coach = await registerCoach(app);
+    await inviteAndRegisterAthlete(coach.accessToken);
+
+    const active = await app.inject({
+      method: 'GET',
+      url: '/athletes?status=active',
+      headers: bearer(coach.accessToken),
+    });
+    const pending = await app.inject({
+      method: 'GET',
+      url: '/athletes?status=pending',
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(active.json()).toHaveLength(1);
+    expect(pending.json()).toHaveLength(0);
+  });
+
+  it('gets a single athlete of the authenticated coach', async () => {
+    const coach = await registerCoach(app);
+    const { athlete } = await inviteAndRegisterAthlete(coach.accessToken);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/athletes/${athlete.user.id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ id: athlete.user.id, status: 'active' });
+  });
+
+  it('updates an athlete of the authenticated coach', async () => {
+    const coach = await registerCoach(app);
+    const { athlete } = await inviteAndRegisterAthlete(coach.accessToken);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/athletes/${athlete.user.id}`,
+      headers: bearer(coach.accessToken),
+      payload: { goal: 'strength', experienceLevel: 'advanced', bodyweightKg: 82.5 },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      goal: 'strength',
+      experienceLevel: 'advanced',
+      bodyweightKg: 82.5,
+    });
+  });
+
+  it('terminates the coaching relation without deleting the athlete', async () => {
+    const coach = await registerCoach(app);
+    const { athlete } = await inviteAndRegisterAthlete(coach.accessToken);
+
+    const del = await app.inject({
+      method: 'DELETE',
+      url: `/athletes/${athlete.user.id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(del.statusCode).toBe(204);
+
+    const after = await app.inject({
+      method: 'GET',
+      url: `/athletes/${athlete.user.id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(after.statusCode).toBe(200);
+    expect(after.json()).toMatchObject({ status: 'terminated' });
+  });
+
+  it('never leaks another coach athlete through get, patch or delete', async () => {
+    const coachA = await registerCoach(app, { email: 'coach-a@ironforge.test', slug: 'coach-a' });
+    const coachB = await registerCoach(app, { email: 'coach-b@ironforge.test', slug: 'coach-b' });
+    const { athlete } = await inviteAndRegisterAthlete(coachA.accessToken);
+
+    const get = await app.inject({
+      method: 'GET',
+      url: `/athletes/${athlete.user.id}`,
+      headers: bearer(coachB.accessToken),
+    });
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/athletes/${athlete.user.id}`,
+      headers: bearer(coachB.accessToken),
+      payload: { goal: 'strength' },
+    });
+    const del = await app.inject({
+      method: 'DELETE',
+      url: `/athletes/${athlete.user.id}`,
+      headers: bearer(coachB.accessToken),
+    });
+
+    for (const response of [get, patch, del]) {
+      expect(response.statusCode).toBe(404);
+      expect(response.json().error.code).toBe('ATHLETE_NOT_FOUND');
+    }
+  });
+
+  it('reaches the athlete limit and blocks new invites', async () => {
+    const coach = await registerCoach(app);
+
+    await app.inject({
+      method: 'PATCH',
+      url: '/coaches/me',
+      headers: bearer(coach.accessToken),
+      payload: { maxAthletes: 1 },
+    });
+
+    await inviteAndRegisterAthlete(coach.accessToken, { email: 'first@ironforge.test' });
+
+    const blocked = await app.inject({
+      method: 'POST',
+      url: '/athletes/invites',
+      headers: bearer(coach.accessToken),
+      payload: {},
+    });
+
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().error.code).toBe('ATHLETE_LIMIT_REACHED');
+  });
+
+  it('lists pending invites without leaking the token', async () => {
+    const coach = await registerCoach(app);
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/athletes/invites',
+      headers: bearer(coach.accessToken),
+      payload: { email: 'invitee@ironforge.test' },
+    });
+
+    const list = await app.inject({
+      method: 'GET',
+      url: '/athletes/invites',
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toMatchObject([{ id: created.json().id, email: 'invitee@ironforge.test' }]);
+    expect(list.json()[0].token).toBeUndefined();
+    expect(list.json()[0].tokenHash).toBeUndefined();
+  });
+
+  it('revokes a pending invite', async () => {
+    const coach = await registerCoach(app);
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/athletes/invites',
+      headers: bearer(coach.accessToken),
+      payload: {},
+    });
+
+    const revoke = await app.inject({
+      method: 'DELETE',
+      url: `/athletes/invites/${created.json().id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(revoke.statusCode).toBe(204);
+
+    const list = await app.inject({
+      method: 'GET',
+      url: '/athletes/invites',
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(list.json()).toHaveLength(0);
+  });
+});
