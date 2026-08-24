@@ -4,7 +4,7 @@ import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyError } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
   jsonSchemaTransform,
@@ -17,7 +17,6 @@ import type { Database } from '../db/client.js';
 import { registerModules } from '../../modules/index.js';
 import { AppError } from './errors.js';
 
-export type AppServer = FastifyInstance & { withTypeProvider<T>(): unknown };
 export type AppDeps = { env: Env; db: Database };
 
 declare module 'fastify' {
