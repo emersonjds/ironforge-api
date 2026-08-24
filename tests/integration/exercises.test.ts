@@ -100,6 +100,50 @@ describe('exercises', () => {
     void own;
   });
 
+  it('lets an authenticated athlete list only global exercises, never any coach custom', async () => {
+    const global = await seedGlobalExercise();
+    const coach = await registerCoach(app);
+    const athlete = await registerAthlete(app);
+
+    await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+      payload: createBody({ name: 'Coach Only Curl' }),
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/exercises',
+      headers: bearer(athlete.accessToken),
+    });
+
+    expect(response.statusCode).toBe(200);
+    const names = response.json().items.map((item: { name: string }) => item.name);
+    expect(names).toContain(global.name);
+    expect(names).not.toContain('Coach Only Curl');
+  });
+
+  it('returns 404 to an athlete for a coach custom exercise by id', async () => {
+    const coach = await registerCoach(app);
+    const athlete = await registerAthlete(app);
+    const created = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+      payload: createBody(),
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/exercises/${created.json().id}`,
+      headers: bearer(athlete.accessToken),
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error.code).toBe('EXERCISE_NOT_FOUND');
+  });
+
   it('returns 404, not 403, for another coach custom exercise by id', async () => {
     const coach = await registerCoach(app);
     const otherCoach = await registerCoach(app, { email: 'other@ironforge.test', slug: 'other-coach' });
