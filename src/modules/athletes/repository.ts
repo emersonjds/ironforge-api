@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import { z } from 'zod';
+import type { z } from 'zod';
 import type { Database } from '../../shared/db/client.js';
 import {
   athleteInvites,
@@ -8,7 +8,7 @@ import {
   coachProfiles,
   users,
 } from '../../shared/db/schema/index.js';
-import { relationStatusSchema } from '../../shared/domain/enums.js';
+import type { relationStatusSchema } from '../../shared/domain/enums.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 
 type Db = Database | Transaction;
