@@ -12,10 +12,12 @@ const coachB = randomUUID();
 async function seedTwoCoaches() {
   await owner`truncate table plan_templates, coach_profiles, users restart identity cascade`;
 
-  for (const [id, slug] of [
+  const coaches: [string, string][] = [
     [coachA, 'coach-a'],
     [coachB, 'coach-b'],
-  ]) {
+  ];
+
+  for (const [id, slug] of coaches) {
     await owner`
       insert into users (id, email, password_hash, display_name)
       values (${id}, ${`${slug}@ironforge.test`}, 'x', ${slug})
@@ -28,7 +30,7 @@ async function seedTwoCoaches() {
   }
 }
 
-async function asAppRole<T>(coachId: string | null, run: (tx: postgres.Sql) => Promise<T>) {
+async function asAppRole<T>(coachId: string | null, run: (tx: postgres.TransactionSql) => Promise<T>) {
   return owner.begin(async (tx) => {
     await tx`set local role ironforge_app`;
 
