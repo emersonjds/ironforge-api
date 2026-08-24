@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authenticate, requireCoach } from '../../shared/auth/guard.js';
 import { ForbiddenError } from '../../shared/http/errors.js';
+import { errorResponses } from '../../shared/http/openapi.js';
 import { createPlanTemplatesRepository } from '../plan-templates/repository.js';
 import { createPlanTemplateService } from '../plan-templates/service.js';
 import { createAssignmentsRepository } from './repository.js';
@@ -36,11 +37,13 @@ export const assignmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['assignments'],
+        operationId: 'assignPlanTemplate',
         summary: 'Assign a plan template to a single athlete',
+        description: 'Copies the template days into a frozen snapshot; later edits to the template do not affect this assignment.',
         security: [{ bearerAuth: [] }],
         params: planTemplateIdParamsSchema,
         body: assignPlanBodySchema,
-        response: { 201: assignedPlanSchema },
+        response: { 201: assignedPlanSchema, ...errorResponses(401, 403, 404, 422) },
       },
     },
     async (request, reply) => {
@@ -57,11 +60,13 @@ export const assignmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['assignments'],
+        operationId: 'bulkAssignPlanTemplate',
         summary: 'Assign a plan template to many athletes in one transaction',
+        description: 'All-or-nothing: if any athlete is invalid, or the batch exceeds the size limit, no assignment is created.',
         security: [{ bearerAuth: [] }],
         params: planTemplateIdParamsSchema,
         body: bulkAssignPlanBodySchema,
-        response: { 201: bulkAssignResponseSchema },
+        response: { 201: bulkAssignResponseSchema, ...errorResponses(400, 401, 403, 404, 422) },
       },
     },
     async (request, reply) => {
@@ -78,10 +83,11 @@ export const assignmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['assignments'],
+        operationId: 'listAssignments',
         summary: "List the caller's assignments (coach view of their athletes, athlete view of their own)",
         security: [{ bearerAuth: [] }],
         querystring: listAssignmentsQuerySchema,
-        response: { 200: assignmentListResponseSchema },
+        response: { 200: assignmentListResponseSchema, ...errorResponses(401, 403) },
       },
     },
     async (request) => {
@@ -105,10 +111,11 @@ export const assignmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['assignments'],
+        operationId: 'getAssignment',
         summary: 'Get a single assignment (coach or the owning athlete)',
         security: [{ bearerAuth: [] }],
         params: assignmentIdParamsSchema,
-        response: { 200: assignedPlanSchema },
+        response: { 200: assignedPlanSchema, ...errorResponses(401, 403, 404) },
       },
     },
     async (request) => {
@@ -132,11 +139,13 @@ export const assignmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['assignments'],
+        operationId: 'updateAssignment',
         summary: 'Update an assignment (status, notes, week visibility/config)',
+        description: 'The frozen day snapshot cannot be edited here; sending `days` fails with 400.',
         security: [{ bearerAuth: [] }],
         params: assignmentIdParamsSchema,
         body: updateAssignmentBodySchema,
-        response: { 200: assignedPlanSchema },
+        response: { 200: assignedPlanSchema, ...errorResponses(400, 401, 403, 404, 422) },
       },
     },
     async (request) => {
@@ -152,10 +161,11 @@ export const assignmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['assignments'],
+        operationId: 'deleteAssignment',
         summary: 'Soft delete an assignment',
         security: [{ bearerAuth: [] }],
         params: assignmentIdParamsSchema,
-        response: { 204: z.null() },
+        response: { 204: z.null(), ...errorResponses(401, 403, 404) },
       },
     },
     async (request, reply) => {

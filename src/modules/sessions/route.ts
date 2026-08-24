@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authenticate, requireAthlete } from '../../shared/auth/guard.js';
+import { errorResponses } from '../../shared/http/openapi.js';
 import { createSessionsRepository } from './repository.js';
 import { createSessionsService } from './service.js';
 import {
@@ -33,10 +34,11 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['sessions'],
+        operationId: 'startSession',
         summary: 'Start a training session for the authenticated athlete',
         security: [{ bearerAuth: [] }],
         body: startSessionBodySchema,
-        response: { 201: sessionSchema },
+        response: { 201: sessionSchema, ...errorResponses(401, 403, 404, 422) },
       },
     },
     async (request, reply) => {
@@ -53,11 +55,12 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['sessions'],
+        operationId: 'updateSession',
         summary: "Update the authenticated athlete's own session",
         security: [{ bearerAuth: [] }],
         params: sessionIdParamsSchema,
         body: updateSessionBodySchema,
-        response: { 200: sessionSchema },
+        response: { 200: sessionSchema, ...errorResponses(401, 403, 404, 422) },
       },
     },
     async (request) => {
@@ -73,11 +76,13 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['sessions'],
+        operationId: 'logSet',
         summary: 'Log a set for the authenticated athlete, idempotent by client-supplied id',
+        description: 'Retrying with the same `id` never duplicates the set; it responds with 409 instead of a fresh 201.',
         security: [{ bearerAuth: [] }],
         params: sessionIdParamsSchema,
         body: logSetBodySchema,
-        response: { 201: setLogSchema },
+        response: { 201: setLogSchema, ...errorResponses(401, 403, 404, 409, 422) },
       },
     },
     async (request, reply) => {
@@ -94,11 +99,12 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['sessions'],
+        operationId: 'updateSet',
         summary: 'Correct a previously logged set',
         security: [{ bearerAuth: [] }],
         params: setIdParamsSchema,
         body: updateSetBodySchema,
-        response: { 200: setLogSchema },
+        response: { 200: setLogSchema, ...errorResponses(401, 403, 404, 422) },
       },
     },
     async (request) => {
@@ -114,10 +120,11 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['sessions'],
+        operationId: 'deleteSet',
         summary: 'Soft delete a set and invalidate its load history entry',
         security: [{ bearerAuth: [] }],
         params: setIdParamsSchema,
-        response: { 204: z.null() },
+        response: { 204: z.null(), ...errorResponses(401, 403, 404) },
       },
     },
     async (request, reply) => {
@@ -134,10 +141,12 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['sessions'],
+        operationId: 'listSessions',
         summary: "List the athlete's own sessions, or a coach's athlete's sessions",
+        description: 'A coach caller must pass `athleteId`; omitting it fails with 400.',
         security: [{ bearerAuth: [] }],
         querystring: listSessionsQuerySchema,
-        response: { 200: sessionListResponseSchema },
+        response: { 200: sessionListResponseSchema, ...errorResponses(400, 401, 403) },
       },
     },
     async (request) => service.list(request.user, request.query),
@@ -149,10 +158,11 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['sessions'],
+        operationId: 'getSession',
         summary: 'Get a session with its sets',
         security: [{ bearerAuth: [] }],
         params: sessionIdParamsSchema,
-        response: { 200: sessionDetailSchema },
+        response: { 200: sessionDetailSchema, ...errorResponses(401, 404) },
       },
     },
     async (request) => {
@@ -168,10 +178,12 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['sessions'],
+        operationId: 'listLoadHistory',
         summary: 'List the most recent non-invalidated load history entries for an exercise',
+        description: 'Warmup sets never create a load history entry, so they never appear here. A coach caller must pass `athleteId`.',
         security: [{ bearerAuth: [] }],
         querystring: loadHistoryQuerySchema,
-        response: { 200: z.array(loadHistoryEntrySchema) },
+        response: { 200: z.array(loadHistoryEntrySchema), ...errorResponses(400, 401, 403) },
       },
     },
     async (request) => service.loadHistory(request.user, request.query),
@@ -183,10 +195,12 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [authenticate],
       schema: {
         tags: ['sessions'],
+        operationId: 'listPersonalRecords',
         summary: 'Best set per exercise by weight, tie-broken by reps',
+        description: 'Warmup sets are excluded, since they never enter load history. A coach caller must pass `athleteId`.',
         security: [{ bearerAuth: [] }],
         querystring: personalRecordsQuerySchema,
-        response: { 200: z.array(personalRecordSchema) },
+        response: { 200: z.array(personalRecordSchema), ...errorResponses(400, 401, 403) },
       },
     },
     async (request) => service.personalRecords(request.user, request.query),
