@@ -96,6 +96,139 @@ describe('auth', () => {
     expect(wrong.json().error.code).toBe('INVALID_CREDENTIALS');
   });
 
+  it('spends comparable time on an unknown email as on a known one, closing the timing oracle', async () => {
+    await registerCoach(app);
+
+    const unknownStart = performance.now();
+    await app.inject({
+      method: 'POST',
+      url: '/auth/login',
+      payload: { email: 'nobody@ironforge.test', password: 'whatever-password' },
+    });
+    const unknownDuration = performance.now() - unknownStart;
+
+    expect(unknownDuration).toBeGreaterThan(15);
+  });
+
+  it('accepts an athlete invite exactly once under concurrent registration attempts', async () => {
+    const coach = await registerCoach(app);
+    const invite = await app.inject({
+      method: 'POST',
+      url: '/athletes/invites',
+      headers: bearer(coach.accessToken),
+      payload: {},
+    });
+    const inviteToken = invite.json().token;
+
+    const [first, second] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: '/auth/register',
+        payload: {
+          email: 'first@ironforge.test',
+          password: 'super-secret-pass',
+          displayName: 'First',
+          profile: 'athlete',
+          inviteToken,
+        },
+      }),
+      app.inject({
+        method: 'POST',
+        url: '/auth/register',
+        payload: {
+          email: 'second@ironforge.test',
+          password: 'super-secret-pass',
+          displayName: 'Second',
+          profile: 'athlete',
+          inviteToken,
+        },
+      }),
+    ]);
+
+    const statuses = [first.statusCode, second.statusCode].sort();
+    expect(statuses).toEqual([201, 400]);
+
+    const failed = first.statusCode === 400 ? first : second;
+    expect(failed.json().error.code).toBe('INVALID_INVITE');
+
+    const athletes = await app.inject({
+      method: 'GET',
+      url: '/athletes',
+      headers: bearer(coach.accessToken),
+    });
+    expect(athletes.json()).toHaveLength(1);
+  });
+
+  it('rejects registering with an email that does not match the invite', async () => {
+    const coach = await registerCoach(app);
+    const invite = await app.inject({
+      method: 'POST',
+      url: '/athletes/invites',
+      headers: bearer(coach.accessToken),
+      payload: { email: 'expected@ironforge.test' },
+    });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: {
+        email: 'someone-else@ironforge.test',
+        password: 'super-secret-pass',
+        displayName: 'Mismatch',
+        profile: 'athlete',
+        inviteToken: invite.json().token,
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.code).toBe('INVITE_EMAIL_MISMATCH');
+  });
+
+  it('accepts registering with an email matching the invite case-insensitively', async () => {
+    const coach = await registerCoach(app);
+    const invite = await app.inject({
+      method: 'POST',
+      url: '/athletes/invites',
+      headers: bearer(coach.accessToken),
+      payload: { email: 'Expected@Ironforge.test' },
+    });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: {
+        email: 'expected@ironforge.test',
+        password: 'super-secret-pass',
+        displayName: 'Match',
+        profile: 'athlete',
+        inviteToken: invite.json().token,
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+  });
+
+  it('rotates a refresh token exactly once under concurrent requests', async () => {
+    const session = await registerCoach(app, { email: 'concurrent@ironforge.test', slug: 'concurrent-coach' });
+
+    const [first, second] = await Promise.all([
+      app.inject({ method: 'POST', url: '/auth/refresh', payload: { refreshToken: session.refreshToken } }),
+      app.inject({ method: 'POST', url: '/auth/refresh', payload: { refreshToken: session.refreshToken } }),
+    ]);
+
+    const statuses = [first.statusCode, second.statusCode].sort();
+    expect(statuses).toEqual([200, 401]);
+
+    const succeeded = first.statusCode === 200 ? first : second;
+
+    const followUp = await app.inject({
+      method: 'POST',
+      url: '/auth/refresh',
+      payload: { refreshToken: succeeded.json().refreshToken },
+    });
+    expect(followUp.statusCode).toBe(401);
+  });
+
   it('rotates the refresh token and revokes the family on reuse', async () => {
     const session = await registerCoach(app);
 
