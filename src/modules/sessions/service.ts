@@ -1,7 +1,18 @@
 import type { AuthenticatedUser } from '../../shared/auth/guard.js';
 import type { Database } from '../../shared/db/client.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../../shared/http/errors.js';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '../../shared/http/errors.js';
 import { withTenant, type Transaction } from '../../shared/tenancy/with-tenant.js';
+
+const UNIQUE_VIOLATION = '23505';
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === UNIQUE_VIOLATION;
+}
 import type { SessionRecord, SessionsRepository, SetLogRecord } from './repository.js';
 import type {
   ListSessionsQuery,
@@ -80,7 +91,15 @@ export function createSessionsService(deps: { repository: SessionsRepository; db
         throw new NotFoundError('SESSION_NOT_FOUND', 'Session not found.');
       }
 
-      return repository.createSetWithHistory(athleteId, sessionId, body);
+      try {
+        return await repository.createSetWithHistory(athleteId, sessionId, body);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new ConflictError('SET_ALREADY_EXISTS', 'A set with this id already exists.');
+        }
+
+        throw error;
+      }
     },
 
     async correctSet(athleteId: string, setId: string, patch: UpdateSetBody) {
