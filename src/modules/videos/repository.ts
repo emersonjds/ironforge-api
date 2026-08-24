@@ -1,0 +1,206 @@
+import { and, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
+import type { Database } from '../../shared/db/client.js';
+import { athleteProfiles, exerciseDemos, exercises, videos } from '../../shared/db/schema/index.js';
+import type { ListVideosQuery } from './schema.js';
+
+export type VideoRecord = typeof videos.$inferSelect;
+export type DemoRecord = typeof exerciseDemos.$inferSelect;
+
+function visibleToCoach(coachId: string | null) {
+  return and(
+    isNull(videos.deletedAt),
+    coachId ? or(isNull(videos.coachId), eq(videos.coachId, coachId)) : isNull(videos.coachId),
+  );
+}
+
+export function createVideosRepository(db: Database) {
+  return {
+    async list(coachId: string, query: ListVideosQuery) {
+      const filters = [visibleToCoach(coachId)];
+
+      if (query.status) filters.push(eq(videos.status, query.status));
+      if (query.source) filters.push(eq(videos.source, query.source));
+      if (query.performerGender) filters.push(eq(videos.performerGender, query.performerGender));
+      if (query.search) filters.push(ilike(videos.title, `%${query.search}%`));
+      if (query.linkedToExerciseId) {
+        filters.push(
+          sql`exists (select 1 from ${exerciseDemos} d where d.video_id = ${videos.id} and d.exercise_id = ${query.linkedToExerciseId})`,
+        );
+      }
+
+      const where = and(...filters);
+      const [rows, [totals]] = await Promise.all([
+        db
+          .select()
+          .from(videos)
+          .where(where)
+          .orderBy(desc(videos.createdAt))
+          .limit(query.limit)
+          .offset(query.offset),
+        db.select({ value: count() }).from(videos).where(where),
+      ]);
+
+      return { items: rows, total: totals?.value ?? 0 };
+    },
+
+    async findVisible(coachId: string | null, id: string) {
+      const [row] = await db
+        .select()
+        .from(videos)
+        .where(and(eq(videos.id, id), visibleToCoach(coachId)))
+        .limit(1);
+
+      return row;
+    },
+
+    async findOwned(coachId: string, id: string) {
+      const [row] = await db
+        .select()
+        .from(videos)
+        .where(and(eq(videos.id, id), isNull(videos.deletedAt)))
+        .limit(1);
+
+      if (!row || (row.coachId !== null && row.coachId !== coachId)) {
+        return { row: undefined, isPlatform: false };
+      }
+
+      return { row, isPlatform: row.coachId === null };
+    },
+
+    async insert(values: typeof videos.$inferInsert) {
+      const [row] = await db.insert(videos).values(values).returning();
+
+      return row!;
+    },
+
+    async update(id: string, values: Partial<typeof videos.$inferInsert>) {
+      const [row] = await db
+        .update(videos)
+        .set({ ...values, updatedAt: new Date(), version: sql`${videos.version} + 1` })
+        .where(eq(videos.id, id))
+        .returning();
+
+      return row!;
+    },
+
+    softDelete(id: string) {
+      return db.transaction(async (tx) => {
+        await tx.delete(exerciseDemos).where(eq(exerciseDemos.videoId, id));
+        await tx
+          .update(videos)
+          .set({ deletedAt: new Date(), updatedAt: new Date() })
+          .where(eq(videos.id, id));
+      });
+    },
+
+    async findAthleteCoachId(athleteId: string) {
+      const [row] = await db
+        .select({ coachId: athleteProfiles.coachId })
+        .from(athleteProfiles)
+        .where(eq(athleteProfiles.userId, athleteId))
+        .limit(1);
+
+      return row?.coachId ?? null;
+    },
+
+    async exerciseVisible(coachId: string | null, exerciseId: string) {
+      const [row] = await db
+        .select({ id: exercises.id })
+        .from(exercises)
+        .where(
+          and(
+            eq(exercises.id, exerciseId),
+            isNull(exercises.deletedAt),
+            coachId
+              ? or(isNull(exercises.ownerCoachId), eq(exercises.ownerCoachId, coachId))
+              : isNull(exercises.ownerCoachId),
+          ),
+        )
+        .limit(1);
+
+      return Boolean(row);
+    },
+
+    linkDemo(input: {
+      exerciseId: string;
+      videoId: string;
+      isPrimary: boolean;
+      coachNote: string | null;
+      ownerCoachId: string | null;
+    }) {
+      return db.transaction(async (tx) => {
+        if (input.isPrimary) {
+          await tx
+            .update(exerciseDemos)
+            .set({ isPrimary: false })
+            .where(
+              and(
+                eq(exerciseDemos.exerciseId, input.exerciseId),
+                sql`exists (select 1 from ${videos} v where v.id = ${exerciseDemos.videoId} and v.coach_id is not distinct from ${input.ownerCoachId})`,
+              ),
+            );
+        }
+
+        const [row] = await tx
+          .insert(exerciseDemos)
+          .values({
+            exerciseId: input.exerciseId,
+            videoId: input.videoId,
+            isPrimary: input.isPrimary,
+            coachNote: input.coachNote,
+          })
+          .onConflictDoUpdate({
+            target: [exerciseDemos.exerciseId, exerciseDemos.videoId],
+            set: { isPrimary: input.isPrimary, coachNote: input.coachNote },
+          })
+          .returning();
+
+        return row!;
+      });
+    },
+
+    async findDemo(exerciseId: string, videoId: string) {
+      const [row] = await db
+        .select()
+        .from(exerciseDemos)
+        .where(and(eq(exerciseDemos.exerciseId, exerciseId), eq(exerciseDemos.videoId, videoId)))
+        .limit(1);
+
+      return row;
+    },
+
+    async unlinkDemo(exerciseId: string, videoId: string) {
+      await db
+        .delete(exerciseDemos)
+        .where(and(eq(exerciseDemos.exerciseId, exerciseId), eq(exerciseDemos.videoId, videoId)));
+    },
+
+    listDemos(exerciseId: string, coachId: string | null, performerGender?: string) {
+      const filters = [
+        eq(exerciseDemos.exerciseId, exerciseId),
+        isNull(videos.deletedAt),
+        eq(videos.status, 'ready'),
+        coachId ? or(isNull(videos.coachId), eq(videos.coachId, coachId)) : isNull(videos.coachId),
+      ];
+
+      if (performerGender) {
+        filters.push(
+          or(eq(videos.performerGender, 'all'), sql`${videos.performerGender}::text = ${performerGender}`)!,
+        );
+      }
+
+      return db
+        .select({ demo: exerciseDemos, video: videos })
+        .from(exerciseDemos)
+        .innerJoin(videos, eq(videos.id, exerciseDemos.videoId))
+        .where(and(...filters))
+        .orderBy(
+          sql`case when ${videos.coachId} is not null then 0 else 1 end`,
+          sql`case when ${exerciseDemos.isPrimary} then 0 else 1 end`,
+          desc(exerciseDemos.createdAt),
+        );
+    },
+  };
+}
+
+export type VideosRepository = ReturnType<typeof createVideosRepository>;

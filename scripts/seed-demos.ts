@@ -1,0 +1,68 @@
+import { and, eq, isNull } from 'drizzle-orm';
+import { loadEnv } from '../src/shared/config/env.js';
+import { createDatabase } from '../src/shared/db/client.js';
+import { exerciseDemos, exercises, videos } from '../src/shared/db/schema/index.js';
+import { PLATFORM_DEMOS } from '../src/modules/videos/seed.js';
+import { youtubeUrls } from '../src/shared/storage/youtube.js';
+
+const env = loadEnv();
+const { db, client } = createDatabase(env.DATABASE_URL, 1);
+
+let linked = 0;
+let missingExercise = 0;
+
+for (const demo of PLATFORM_DEMOS) {
+  const [exercise] = await db
+    .select({ id: exercises.id })
+    .from(exercises)
+    .where(and(eq(exercises.name, demo.exerciseName), isNull(exercises.ownerCoachId)))
+    .limit(1);
+
+  if (!exercise) {
+    missingExercise += 1;
+    continue;
+  }
+
+  const [existing] = await db
+    .select({ id: videos.id })
+    .from(videos)
+    .where(and(eq(videos.youtubeVideoId, demo.youtubeId), isNull(videos.coachId)))
+    .limit(1);
+
+  const videoId =
+    existing?.id ??
+    (
+      await db
+        .insert(videos)
+        .values({
+          coachId: null,
+          source: 'youtube',
+          title: demo.title,
+          status: 'ready',
+          youtubeVideoId: demo.youtubeId,
+          thumbnailUrl: youtubeUrls(demo.youtubeId).thumbnailUrl,
+          performerGender: demo.performerGender ?? 'all',
+        })
+        .returning({ id: videos.id })
+    )[0]!.id;
+
+  await db
+    .insert(exerciseDemos)
+    .values({
+      exerciseId: exercise.id,
+      videoId,
+      isPrimary: demo.isPrimary ?? true,
+      coachNote: demo.coachNote ?? null,
+    })
+    .onConflictDoNothing();
+
+  linked += 1;
+}
+
+await client.end();
+
+console.log(`Linked ${linked} platform demos.`);
+
+if (missingExercise > 0) {
+  console.log(`Skipped ${missingExercise} demos: exercise not found in the global catalog.`);
+}
