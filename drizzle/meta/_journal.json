@@ -22,6 +22,13 @@
       "when": 1787613330497,
       "tag": "0002_training_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1787614003374,
+      "tag": "0003_panoramic_wallop",
+      "breakpoints": true
     }
   ]
 }

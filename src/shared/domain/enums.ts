@@ -55,6 +55,9 @@ export const INVALIDATION_REASONS = [
   'weight_change_requested',
   'coach_reset',
 ] as const;
+export const PERFORMER_GENDERS = ['male', 'female', 'all'] as const;
+export const VIDEO_SOURCES = ['upload', 'youtube'] as const;
+export const VIDEO_STATUSES = ['pending', 'processing', 'ready', 'error'] as const;
 
 export const muscleSchema = z.enum(MUSCLES);
 export const equipmentSchema = z.enum(EQUIPMENT);
@@ -69,3 +72,6 @@ export const relationStatusSchema = z.enum(RELATION_STATUSES);
 export const assignedPlanStatusSchema = z.enum(ASSIGNED_PLAN_STATUSES);
 export const weekVisibilitySchema = z.enum(WEEK_VISIBILITIES);
 export const invalidationReasonSchema = z.enum(INVALIDATION_REASONS);
+export const performerGenderSchema = z.enum(PERFORMER_GENDERS);
+export const videoSourceSchema = z.enum(VIDEO_SOURCES);
+export const videoStatusSchema = z.enum(VIDEO_STATUSES);
