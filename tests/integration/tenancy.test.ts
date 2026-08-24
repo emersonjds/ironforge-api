@@ -42,12 +42,12 @@ async function asAppRole<T>(coachId: string | null, run: (tx: postgres.Transacti
   });
 }
 
+afterAll(async () => {
+  await owner.end();
+});
+
 describe('row level security', () => {
   beforeEach(seedTwoCoaches);
-
-  afterAll(async () => {
-    await owner.end();
-  });
 
   it('exposes only the rows of the coach set in the transaction', async () => {
     const rows = await asAppRole(coachA, (tx) => tx`select coach_id from plan_templates`);
@@ -77,6 +77,183 @@ describe('row level security', () => {
     const rows = await asAppRole(null, (tx) => tx`select coach_id from plan_templates`);
 
     expect(rows).toHaveLength(0);
+  });
+});
+
+describe('training tables row level security', () => {
+  const coachA = randomUUID();
+  const coachB = randomUUID();
+  const athlete = randomUUID();
+  let exerciseId: string;
+  let sessionId: string;
+  let setLogId: string;
+
+  beforeEach(async () => {
+    await owner`truncate table load_history_entries, set_logs, sessions, exercises, coach_athlete_relations, athlete_profiles, coach_profiles, users restart identity cascade`;
+
+    for (const [id, slug] of [
+      [coachA, 'training-coach-a'],
+      [coachB, 'training-coach-b'],
+    ] as [string, string][]) {
+      await owner`
+        insert into users (id, email, password_hash, display_name)
+        values (${id}, ${`${slug}@ironforge.test`}, 'x', ${slug})
+      `;
+      await owner`insert into coach_profiles (user_id, slug) values (${id}, ${slug})`;
+    }
+
+    await owner`
+      insert into users (id, email, password_hash, display_name)
+      values (${athlete}, 'training-athlete@ironforge.test', 'x', 'training-athlete')
+    `;
+    await owner`insert into athlete_profiles (user_id, coach_id) values (${athlete}, ${coachA})`;
+    await owner`
+      insert into coach_athlete_relations (coach_id, athlete_id, status) values (${coachA}, ${athlete}, 'active')
+    `;
+
+    const [exercise] = await owner`
+      insert into exercises (name, primary_muscle, equipment, movement_pattern)
+      values ('Training RLS Exercise', 'chest', 'barbell', 'push_h')
+      returning id
+    `;
+    exerciseId = exercise!.id as string;
+
+    const [session] = await owner`
+      insert into sessions (athlete_id, started_at) values (${athlete}, now()) returning id
+    `;
+    sessionId = session!.id as string;
+
+    const [setLog] = await owner`
+      insert into set_logs (session_id, exercise_id, set_index, weight, reps, completed_at)
+      values (${sessionId}, ${exerciseId}, 0, 100, 5, now())
+      returning id
+    `;
+    setLogId = setLog!.id as string;
+
+    await owner`
+      insert into load_history_entries
+        (athlete_id, exercise_id, session_id, set_log_id, weight, reps, set_type, performed_at)
+      values (${athlete}, ${exerciseId}, ${sessionId}, ${setLogId}, 100, 5, 'working', now())
+    `;
+  });
+
+  it('lets the active coach read sessions, set logs and load history', async () => {
+    const sessionRows = await asAppRole(coachA, (tx) => tx`select id from sessions`);
+    const setLogRows = await asAppRole(coachA, (tx) => tx`select id from set_logs`);
+    const historyRows = await asAppRole(coachA, (tx) => tx`select id from load_history_entries`);
+
+    expect(sessionRows).toHaveLength(1);
+    expect(setLogRows).toHaveLength(1);
+    expect(historyRows).toHaveLength(1);
+  });
+
+  it('hides sessions, set logs and load history from a coach without an active relation', async () => {
+    const sessionRows = await asAppRole(coachB, (tx) => tx`select id from sessions`);
+    const setLogRows = await asAppRole(coachB, (tx) => tx`select id from set_logs`);
+    const historyRows = await asAppRole(coachB, (tx) => tx`select id from load_history_entries`);
+
+    expect(sessionRows).toHaveLength(0);
+    expect(setLogRows).toHaveLength(0);
+    expect(historyRows).toHaveLength(0);
+  });
+
+  it('refuses to write sessions, set logs and load history for an athlete outside the tenant', async () => {
+    await expect(
+      asAppRole(coachB, (tx) => tx`insert into sessions (athlete_id, started_at) values (${athlete}, now())`),
+    ).rejects.toThrow(/row-level security/i);
+
+    await expect(
+      asAppRole(
+        coachB,
+        (tx) =>
+          tx`insert into set_logs (session_id, exercise_id, set_index, weight, reps, completed_at)
+             values (${sessionId}, ${exerciseId}, 1, 100, 5, now())`,
+      ),
+    ).rejects.toThrow(/row-level security/i);
+
+    await expect(
+      asAppRole(
+        coachB,
+        (tx) =>
+          tx`insert into load_history_entries
+               (athlete_id, exercise_id, session_id, set_log_id, weight, reps, set_type, performed_at)
+             values (${athlete}, ${exerciseId}, ${sessionId}, ${setLogId}, 100, 5, 'working', now())`,
+      ),
+    ).rejects.toThrow(/row-level security/i);
+  });
+});
+
+describe('orphan row policies', () => {
+  const coachA = randomUUID();
+  const coachB = randomUUID();
+  const athlete = randomUUID();
+
+  beforeEach(async () => {
+    await owner`truncate table assigned_plans, athlete_profiles, coach_athlete_relations, coach_profiles, users, exercises restart identity cascade`;
+
+    for (const [id, slug] of [
+      [coachA, 'orphan-coach-a'],
+      [coachB, 'orphan-coach-b'],
+    ] as [string, string][]) {
+      await owner`
+        insert into users (id, email, password_hash, display_name)
+        values (${id}, ${`${slug}@ironforge.test`}, 'x', ${slug})
+      `;
+      await owner`insert into coach_profiles (user_id, slug) values (${id}, ${slug})`;
+    }
+
+    await owner`
+      insert into users (id, email, password_hash, display_name)
+      values (${athlete}, 'orphan-athlete@ironforge.test', 'x', 'orphan-athlete')
+    `;
+    await owner`insert into athlete_profiles (user_id, coach_id) values (${athlete}, null)`;
+    await owner`
+      insert into assigned_plans (athlete_id, coach_id, name, weeks, start_date)
+      values (${athlete}, null, 'Orphan Plan', 4, '2026-01-01')
+    `;
+  });
+
+  it('hides an orphaned (null coach_id) athlete profile from every tenant', async () => {
+    const rowsA = await asAppRole(coachA, (tx) => tx`select user_id from athlete_profiles`);
+    const rowsB = await asAppRole(coachB, (tx) => tx`select user_id from athlete_profiles`);
+
+    expect(rowsA).toHaveLength(0);
+    expect(rowsB).toHaveLength(0);
+  });
+
+  it('hides an orphaned (null coach_id) assigned plan from every tenant', async () => {
+    const rowsA = await asAppRole(coachA, (tx) => tx`select id from assigned_plans`);
+    const rowsB = await asAppRole(coachB, (tx) => tx`select id from assigned_plans`);
+
+    expect(rowsA).toHaveLength(0);
+    expect(rowsB).toHaveLength(0);
+  });
+
+  it('refuses to null out coach_id on an athlete profile', async () => {
+    await owner`update athlete_profiles set coach_id = ${coachA} where user_id = ${athlete}`;
+
+    await expect(
+      asAppRole(coachA, (tx) => tx`update athlete_profiles set coach_id = null where user_id = ${athlete}`),
+    ).rejects.toThrow(/row-level security/i);
+  });
+
+  it('refuses to null out coach_id on an assigned plan', async () => {
+    await owner`update assigned_plans set coach_id = ${coachA} where athlete_id = ${athlete}`;
+
+    await expect(
+      asAppRole(coachA, (tx) => tx`update assigned_plans set coach_id = null where athlete_id = ${athlete}`),
+    ).rejects.toThrow(/row-level security/i);
+  });
+
+  it('refuses to insert a global exercise, requiring an explicit owner', async () => {
+    await expect(
+      asAppRole(
+        coachA,
+        (tx) =>
+          tx`insert into exercises (name, primary_muscle, equipment, movement_pattern)
+             values ('Sneaky Global Exercise', 'chest', 'barbell', 'push_h')`,
+      ),
+    ).rejects.toThrow(/row-level security/i);
   });
 });
 
