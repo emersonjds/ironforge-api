@@ -8,6 +8,13 @@
       "when": 1787611636138,
       "tag": "0000_hot_warbound",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1787612160985,
+      "tag": "0001_row_level_security",
+      "breakpoints": true
     }
   ]
 }
