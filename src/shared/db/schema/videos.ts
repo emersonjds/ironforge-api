@@ -3,9 +3,9 @@ import {
   index,
   integer,
   pgTable,
-  primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { performerGenderEnum, videoSourceEnum, videoStatusEnum } from './enums.js';
@@ -43,21 +43,29 @@ export const videos = pgTable(
   ],
 );
 
+/**
+ * A demo link belongs to whoever created it: two coaches can attach the same
+ * platform video to the same exercise with their own note and their own primary.
+ * coachId null is the platform's own link, which no coach can touch.
+ */
 export const exerciseDemos = pgTable(
   'exercise_demos',
   {
+    id: uuid('id').primaryKey().defaultRandom(),
     exerciseId: uuid('exercise_id')
       .notNull()
       .references(() => exercises.id, { onDelete: 'restrict' }),
     videoId: uuid('video_id')
       .notNull()
       .references(() => videos.id, { onDelete: 'restrict' }),
+    coachId: uuid('coach_id').references(() => coachProfiles.userId, { onDelete: 'restrict' }),
     isPrimary: boolean('is_primary').notNull().default(false),
     coachNote: text('coach_note'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    primaryKey({ columns: [table.exerciseId, table.videoId] }),
+    uniqueIndex('exercise_demos_unique').on(table.exerciseId, table.videoId, table.coachId),
     index('exercise_demos_video_idx').on(table.videoId),
+    index('exercise_demos_owner_idx').on(table.exerciseId, table.coachId),
   ],
 );

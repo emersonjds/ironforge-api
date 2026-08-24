@@ -97,6 +97,12 @@ export const updateDemoBodySchema = z
   .object({ isPrimary: z.boolean(), coachNote: z.string().max(280).nullable() })
   .partial();
 
+export const demoCoachSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  avatarUrl: z.string().nullable(),
+});
+
 export const demoSchema = z.object({
   exerciseId: z.uuid(),
   videoId: z.uuid(),
@@ -106,6 +112,7 @@ export const demoSchema = z.object({
   source: videoSourceSchema,
   performerGender: performerGenderSchema,
   ownedByCoach: z.boolean(),
+  coach: demoCoachSchema.nullable(),
   playback: playbackSchema,
 });
 
