@@ -64,6 +64,27 @@ export function createAuthRepository(db: Database) {
       return row;
     },
 
+    async getCoachMaxAthletes(coachId: string) {
+      const [row] = await db
+        .select({ maxAthletes: coachProfiles.maxAthletes })
+        .from(coachProfiles)
+        .where(eq(coachProfiles.userId, coachId))
+        .limit(1);
+
+      return row?.maxAthletes ?? null;
+    },
+
+    async countActiveAthletes(coachId: string) {
+      const [row] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(coachAthleteRelations)
+        .where(
+          and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.status, 'active')),
+        );
+
+      return row?.count ?? 0;
+    },
+
     createCoach(input: { email: string; passwordHash: string; displayName: string; slug: string }) {
       return db.transaction(async (tx) => {
         const [user] = await tx
