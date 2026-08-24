@@ -29,7 +29,7 @@ export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
         response: { 200: exerciseListResponseSchema },
       },
     },
-    async (request) => service.list(request.user.sub, request.query),
+    async (request) => service.list(request.user.coachId ?? null, request.query),
   );
 
   app.get(
@@ -44,7 +44,7 @@ export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
         response: { 200: exerciseSchema },
       },
     },
-    async (request) => service.getById(request.user.sub, request.params.id),
+    async (request) => service.getById(request.user.coachId ?? null, request.params.id),
   );
 
   app.post(

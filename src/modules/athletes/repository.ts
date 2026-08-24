@@ -52,14 +52,20 @@ export function createAthleteRepository() {
         .orderBy(desc(coachAthleteRelations.startedAt));
     },
 
-    async findForCoach(tx: Db, coachId: string, athleteId: string) {
+    async findForCoach(tx: Db, coachId: string, athleteId: string, status?: RelationStatus) {
       const [row] = await tx
         .select(athleteSelection)
         .from(coachAthleteRelations)
         .innerJoin(users, eq(users.id, coachAthleteRelations.athleteId))
         .innerJoin(athleteProfiles, eq(athleteProfiles.userId, coachAthleteRelations.athleteId))
         .where(
-          and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.athleteId, athleteId)),
+          status
+            ? and(
+                eq(coachAthleteRelations.coachId, coachId),
+                eq(coachAthleteRelations.athleteId, athleteId),
+                eq(coachAthleteRelations.status, status),
+              )
+            : and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.athleteId, athleteId)),
         )
         .limit(1);
 

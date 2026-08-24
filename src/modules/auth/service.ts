@@ -7,8 +7,10 @@ import {
   NotFoundError,
   UnauthorizedError,
 } from '../../shared/http/errors.js';
-import type { AuthRepository, UserRecord } from './repository.js';
+import { InviteAlreadyAcceptedError, type AuthRepository, type UserRecord } from './repository.js';
 import type { AuthenticatedUserView, LoginBody, RegisterBody } from './schema.js';
+
+const DUMMY_PASSWORD_HASH = await hashPassword(randomBytes(32).toString('hex'));
 
 type SignAccessToken = (payload: {
   sub: string;
@@ -86,6 +88,13 @@ export function createAuthService(deps: {
         throw new BadRequestError('INVITE_EXPIRED', 'Invite token has expired.');
       }
 
+      if (invite?.email && invite.email.toLowerCase() !== body.email.toLowerCase()) {
+        throw new BadRequestError(
+          'INVITE_EMAIL_MISMATCH',
+          'This invite was issued for a different email address.',
+        );
+      }
+
       if (invite) {
         const maxAthletes = await repository.getCoachMaxAthletes(invite.coachId);
 
@@ -94,21 +103,30 @@ export function createAuthService(deps: {
         }
       }
 
-      const user = await repository.createAthlete({
-        email: body.email,
-        passwordHash,
-        displayName: body.displayName,
-        coachId: invite?.coachId ?? null,
-        inviteId: invite?.id ?? null,
-      });
+      try {
+        const user = await repository.createAthlete({
+          email: body.email,
+          passwordHash,
+          displayName: body.displayName,
+          coachId: invite?.coachId ?? null,
+          inviteId: invite?.id ?? null,
+        });
 
-      return issueSession(user);
+        return await issueSession(user);
+      } catch (error) {
+        if (error instanceof InviteAlreadyAcceptedError) {
+          throw new BadRequestError('INVALID_INVITE', 'Invite token is invalid or already used.');
+        }
+
+        throw error;
+      }
     },
 
     async login(body: LoginBody) {
       const user = await repository.findUserByEmail(body.email);
+      const valid = await verifyPassword(user?.passwordHash ?? DUMMY_PASSWORD_HASH, body.password);
 
-      if (!user || !(await verifyPassword(user.passwordHash, body.password))) {
+      if (!user || !valid) {
         throw new UnauthorizedError('INVALID_CREDENTIALS', 'Email or password is incorrect.');
       }
 
@@ -131,6 +149,13 @@ export function createAuthService(deps: {
         throw new UnauthorizedError('REFRESH_TOKEN_EXPIRED', 'Refresh token has expired.');
       }
 
+      const revoked = await repository.revokeToken(stored.id, null);
+
+      if (!revoked) {
+        await repository.revokeFamily(stored.familyId);
+        throw new UnauthorizedError('REFRESH_TOKEN_REUSED', 'Refresh token was already used.');
+      }
+
       const user = await repository.findUserById(stored.userId);
 
       if (!user) {
@@ -138,7 +163,7 @@ export function createAuthService(deps: {
       }
 
       const session = await issueSession(user, stored.familyId);
-      await repository.revokeToken(stored.id, session.storedTokenId);
+      await repository.setReplacedBy(stored.id, session.storedTokenId);
 
       return session;
     },

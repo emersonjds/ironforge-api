@@ -7,10 +7,12 @@ export type ExerciseRecord = typeof exercises.$inferSelect;
 
 export function createExercisesRepository(db: Database) {
   return {
-    async list(coachId: string, query: ListExercisesQuery) {
+    async list(coachId: string | null, query: ListExercisesQuery) {
       const conditions = [
         isNull(exercises.deletedAt),
-        or(isNull(exercises.ownerCoachId), eq(exercises.ownerCoachId, coachId)),
+        coachId
+          ? or(isNull(exercises.ownerCoachId), eq(exercises.ownerCoachId, coachId))
+          : isNull(exercises.ownerCoachId),
       ];
 
       if (query.primaryMuscle) {
@@ -49,7 +51,7 @@ export function createExercisesRepository(db: Database) {
       return { items, total: totalRows[0]?.total ?? 0 };
     },
 
-    async findVisibleById(coachId: string, id: string) {
+    async findVisibleById(coachId: string | null, id: string) {
       const [row] = await db
         .select()
         .from(exercises)
@@ -57,7 +59,7 @@ export function createExercisesRepository(db: Database) {
           and(
             eq(exercises.id, id),
             isNull(exercises.deletedAt),
-            or(isNull(exercises.ownerCoachId), eq(exercises.ownerCoachId, coachId)),
+            coachId ? or(isNull(exercises.ownerCoachId), eq(exercises.ownerCoachId, coachId)) : isNull(exercises.ownerCoachId),
           ),
         )
         .limit(1);
