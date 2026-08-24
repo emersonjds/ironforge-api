@@ -11,8 +11,13 @@ const INVITE_TTL_DAYS = 7;
 export function createAthleteService(deps: { db: Database; repository: AthleteRepository }) {
   const { db, repository } = deps;
 
-  async function requireAthlete(tx: Transaction, coachId: string, athleteId: string) {
-    const athlete = await repository.findForCoach(tx, coachId, athleteId);
+  async function requireAthlete(
+    tx: Transaction,
+    coachId: string,
+    athleteId: string,
+    status?: 'active',
+  ) {
+    const athlete = await repository.findForCoach(tx, coachId, athleteId, status);
 
     if (!athlete) {
       throw new NotFoundError('ATHLETE_NOT_FOUND', 'Athlete not found.');
@@ -32,7 +37,7 @@ export function createAthleteService(deps: { db: Database; repository: AthleteRe
 
     update(coachId: string, athleteId: string, patch: UpdateAthleteBody) {
       return withTenant(db, coachId, async (tx) => {
-        await requireAthlete(tx, coachId, athleteId);
+        await requireAthlete(tx, coachId, athleteId, 'active');
         await repository.updateProfile(tx, athleteId, patch);
 
         return requireAthlete(tx, coachId, athleteId);
@@ -41,7 +46,7 @@ export function createAthleteService(deps: { db: Database; repository: AthleteRe
 
     remove(coachId: string, athleteId: string) {
       return withTenant(db, coachId, async (tx) => {
-        await requireAthlete(tx, coachId, athleteId);
+        await requireAthlete(tx, coachId, athleteId, 'active');
         await repository.terminate(tx, coachId, athleteId);
       });
     },
