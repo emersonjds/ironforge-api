@@ -2,9 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { TEST_DATABASE_URL } from '../helpers/env.js';
+import { databaseUrlFor, provisionDatabaseFor } from '../helpers/env.js';
 
-const owner = postgres(TEST_DATABASE_URL, { max: 1 });
+await provisionDatabaseFor('tenancy');
+
+const TENANCY_DATABASE_URL = databaseUrlFor('tenancy');
+const owner = postgres(TENANCY_DATABASE_URL, { max: 1 });
 
 const coachA = randomUUID();
 const coachB = randomUUID();
@@ -261,7 +264,7 @@ describe('withTenant', () => {
   it('sets the tenant inside the transaction and clears it after commit', async () => {
     const { createDatabase } = await import('../../src/shared/db/client.js');
     const { withTenant } = await import('../../src/shared/tenancy/with-tenant.js');
-    const { db, client } = createDatabase(TEST_DATABASE_URL, 1);
+    const { db, client } = createDatabase(TENANCY_DATABASE_URL, 1);
 
     const inside = await withTenant(db, coachA, async (tx) => {
       const result = await tx.execute<{ value: string | null }>(

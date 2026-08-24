@@ -45,7 +45,10 @@ export async function buildApp({ env, db }: AppDeps) {
 
   await app.register(helmet);
   await app.register(cors, { origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : false });
-  await app.register(rateLimit, { max: 200, timeWindow: '1 minute' });
+  await app.register(rateLimit, {
+    max: env.NODE_ENV === 'test' ? Number.MAX_SAFE_INTEGER : 200,
+    timeWindow: '1 minute',
+  });
   await app.register(jwt, { secret: env.JWT_SECRET, sign: { expiresIn: env.ACCESS_TOKEN_TTL } });
 
   await app.register(swagger, {
