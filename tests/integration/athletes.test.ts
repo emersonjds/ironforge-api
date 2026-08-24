@@ -118,6 +118,42 @@ describe('athletes', () => {
     expect(after.json()).toMatchObject({ status: 'terminated' });
   });
 
+  it('rejects updating or re-terminating an athlete after the coaching relation ended', async () => {
+    const coach = await registerCoach(app);
+    const { athlete } = await inviteAndRegisterAthlete(coach.accessToken);
+
+    const del = await app.inject({
+      method: 'DELETE',
+      url: `/athletes/${athlete.user.id}`,
+      headers: bearer(coach.accessToken),
+    });
+    expect(del.statusCode).toBe(204);
+
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/athletes/${athlete.user.id}`,
+      headers: bearer(coach.accessToken),
+      payload: { bodyweightKg: 80 },
+    });
+    expect(patch.statusCode).toBe(404);
+    expect(patch.json().error.code).toBe('ATHLETE_NOT_FOUND');
+
+    const secondDelete = await app.inject({
+      method: 'DELETE',
+      url: `/athletes/${athlete.user.id}`,
+      headers: bearer(coach.accessToken),
+    });
+    expect(secondDelete.statusCode).toBe(404);
+
+    const get = await app.inject({
+      method: 'GET',
+      url: `/athletes/${athlete.user.id}`,
+      headers: bearer(coach.accessToken),
+    });
+    expect(get.statusCode).toBe(200);
+    expect(get.json()).toMatchObject({ status: 'terminated' });
+  });
+
   it('never leaks another coach athlete through get, patch or delete', async () => {
     const coachA = await registerCoach(app, { email: 'coach-a@ironforge.test', slug: 'coach-a' });
     const coachB = await registerCoach(app, { email: 'coach-b@ironforge.test', slug: 'coach-b' });
