@@ -24,13 +24,13 @@ export function createExercisesService(deps: { repository: ExercisesRepository }
   }
 
   return {
-    async list(coachId: string, query: ListExercisesQuery) {
+    async list(coachId: string | null, query: ListExercisesQuery) {
       const { items, total } = await repository.list(coachId, query);
 
       return { items, total, limit: query.limit, offset: query.offset };
     },
 
-    async getById(coachId: string, id: string) {
+    async getById(coachId: string | null, id: string) {
       const exercise = await repository.findVisibleById(coachId, id);
 
       if (!exercise) {
