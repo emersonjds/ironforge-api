@@ -86,6 +86,14 @@ export function createAuthService(deps: {
         throw new BadRequestError('INVITE_EXPIRED', 'Invite token has expired.');
       }
 
+      if (invite) {
+        const maxAthletes = await repository.getCoachMaxAthletes(invite.coachId);
+
+        if (maxAthletes !== null && (await repository.countActiveAthletes(invite.coachId)) >= maxAthletes) {
+          throw new ConflictError('ATHLETE_LIMIT_REACHED', 'This coach has reached their athlete limit.');
+        }
+      }
+
       const user = await repository.createAthlete({
         email: body.email,
         passwordHash,
