@@ -29,6 +29,13 @@
       "when": 1787614003374,
       "tag": "0003_panoramic_wallop",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1787615204513,
+      "tag": "0004_video_rls",
+      "breakpoints": true
     }
   ]
 }
