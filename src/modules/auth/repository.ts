@@ -1,0 +1,157 @@
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import type { Database } from '../../shared/db/client.js';
+import {
+  athleteInvites,
+  athleteProfiles,
+  coachAthleteRelations,
+  coachProfiles,
+  refreshTokens,
+  users,
+} from '../../shared/db/schema/index.js';
+
+export type UserRecord = typeof users.$inferSelect;
+
+export function createAuthRepository(db: Database) {
+  return {
+    async findUserByEmail(email: string) {
+      const [row] = await db
+        .select()
+        .from(users)
+        .where(sql`lower(${users.email}) = lower(${email})`)
+        .limit(1);
+
+      return row;
+    },
+
+    async findUserById(id: string) {
+      const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+
+      return row;
+    },
+
+    async findProfiles(userId: string) {
+      const [coach] = await db
+        .select({ userId: coachProfiles.userId })
+        .from(coachProfiles)
+        .where(eq(coachProfiles.userId, userId))
+        .limit(1);
+      const [athlete] = await db
+        .select({ userId: athleteProfiles.userId })
+        .from(athleteProfiles)
+        .where(eq(athleteProfiles.userId, userId))
+        .limit(1);
+
+      return { coachId: coach?.userId ?? null, athleteId: athlete?.userId ?? null };
+    },
+
+    async isSlugTaken(slug: string) {
+      const [row] = await db
+        .select({ slug: coachProfiles.slug })
+        .from(coachProfiles)
+        .where(eq(coachProfiles.slug, slug))
+        .limit(1);
+
+      return Boolean(row);
+    },
+
+    async findPendingInvite(tokenHash: string) {
+      const [row] = await db
+        .select()
+        .from(athleteInvites)
+        .where(and(eq(athleteInvites.tokenHash, tokenHash), isNull(athleteInvites.acceptedAt)))
+        .limit(1);
+
+      return row;
+    },
+
+    createCoach(input: { email: string; passwordHash: string; displayName: string; slug: string }) {
+      return db.transaction(async (tx) => {
+        const [user] = await tx
+          .insert(users)
+          .values({
+            email: input.email,
+            passwordHash: input.passwordHash,
+            displayName: input.displayName,
+          })
+          .returning();
+
+        await tx.insert(coachProfiles).values({ userId: user!.id, slug: input.slug });
+
+        return user!;
+      });
+    },
+
+    createAthlete(input: {
+      email: string;
+      passwordHash: string;
+      displayName: string;
+      coachId: string | null;
+      inviteId: string | null;
+    }) {
+      return db.transaction(async (tx) => {
+        const [user] = await tx
+          .insert(users)
+          .values({
+            email: input.email,
+            passwordHash: input.passwordHash,
+            displayName: input.displayName,
+          })
+          .returning();
+
+        await tx.insert(athleteProfiles).values({ userId: user!.id, coachId: input.coachId });
+
+        if (input.coachId) {
+          await tx
+            .insert(coachAthleteRelations)
+            .values({ coachId: input.coachId, athleteId: user!.id, status: 'active' });
+        }
+
+        if (input.inviteId) {
+          await tx
+            .update(athleteInvites)
+            .set({ acceptedAt: new Date(), acceptedBy: user!.id })
+            .where(eq(athleteInvites.id, input.inviteId));
+        }
+
+        return user!;
+      });
+    },
+
+    async insertRefreshToken(input: {
+      userId: string;
+      tokenHash: string;
+      familyId: string;
+      expiresAt: Date;
+    }) {
+      const [row] = await db.insert(refreshTokens).values(input).returning();
+
+      return row!;
+    },
+
+    async findRefreshToken(tokenHash: string) {
+      const [row] = await db
+        .select()
+        .from(refreshTokens)
+        .where(eq(refreshTokens.tokenHash, tokenHash))
+        .limit(1);
+
+      return row;
+    },
+
+    async revokeToken(id: string, replacedBy: string | null) {
+      await db
+        .update(refreshTokens)
+        .set({ revokedAt: new Date(), replacedBy })
+        .where(eq(refreshTokens.id, id));
+    },
+
+    async revokeFamily(familyId: string) {
+      await db
+        .update(refreshTokens)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
+    },
+  };
+}
+
+export type AuthRepository = ReturnType<typeof createAuthRepository>;
