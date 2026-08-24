@@ -1,0 +1,11 @@
+#!/bin/sh
+# Bloqueia qualquer rastro de LLM nas mensagens de commit (regra do projeto).
+# Ative uma vez por clone: git config core.hooksPath .githooks
+msg_file="$1"
+
+if grep -qiE 'co-authored-by:[[:space:]]*(claude|.*anthropic)|generated with[[:space:]]+.*claude|🤖[[:space:]]*generated|noreply@anthropic\.com' "$msg_file"; then
+  echo "✖ Commit bloqueado: remova a atribuição de LLM da mensagem (sem Co-Authored-By: Claude / Generated with Claude)." >&2
+  exit 1
+fi
+
+exit 0
