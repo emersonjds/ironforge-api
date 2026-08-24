@@ -1,7 +1,7 @@
 # Spec — IronForge API: foundation + P0 domain
 
 - **Date:** 2026-08-24
-- **Status:** approved
+- **Status:** implemented (40 endpoints, 65 integration tests, 91.5% coverage)
 - **Repo:** `ironforge-api` (separate from `ironforge` app and `ironforge-web` panel)
 - **Source of truth inherited from:** `ironforge/docs/07-data-model-v2.md` (canonical domain), `ironforge-web/docs/adr/0001..0006`
 
@@ -60,6 +60,8 @@ tests/
 
 **Why not hexagonal ports/adapters:** one implementation per repository, one database, no swap on the horizon. Interfaces with a single implementer are noise a reader has to trace through.
 
+**Plan days are a jsonb document.** `plan_templates.days` and `assigned_plans.days` hold the whole `PlanDay[]` tree, validated by `planDaySchema`. The builder always reads and writes a plan whole, and an assigned snapshot is by definition a frozen document — normalising it into three tables would buy joins and diff logic for nothing. Set logs therefore reference `planExerciseId` as a weak reference; the durable key is `exerciseId`.
+
 ### Tenancy
 
 Every tenant-scoped request runs inside `withTenant(coachId, fn)`, which opens a transaction, issues `SET LOCAL app.current_coach_id = $1`, and runs the callback on that transaction. `SET LOCAL` is load-bearing: with PgBouncer in transaction mode a session-level `SET` would leak into the next request on the pool (ADR 0005).
@@ -113,4 +115,16 @@ Unit tests only where logic is pure and branchy enough to deserve isolation: sna
 
 ## Verification
 
-`pnpm typecheck && pnpm lint && pnpm test` green, `docker compose up` plus `pnpm db:migrate` produces a working API, `/docs` renders every P0 endpoint, and README explains a cold start end to end.
+Done on 2026-08-24, on a real server rather than tests alone:
+
+- `pnpm typecheck`, `pnpm lint` and `pnpm test` green — 8 files, 65 tests, 91.5% line coverage.
+- `docker compose up` + `pnpm db:migrate` + `pnpm db:seed` + `pnpm dev` produce a working API; `/docs` renders all 40 operations, each with tag, summary and response schema.
+- End-to-end run against the live server: coach registers, invites, the athlete accepts the invite and lands as `active`, the coach builds a template and assigns it, the athlete logs a session with a warmup and a working set, the warmup stays out of load history, and the coach reads the resulting personal record. A second coach gets 404 on that athlete, on their sessions and on their assignment.
+- `tests/integration/tenancy.test.ts` proves the RLS layer directly: it connects as the non-owner `ironforge_app` role and asserts that a tenant set in one transaction does not survive into the next one on the same pooled connection.
+
+### Follow-ups this spec deliberately leaves open
+
+1. **Rate limiting is global** (200 req/min), not per-identity. Login and refresh deserve a tighter, per-account budget before the API is public.
+2. **RLS is not exercised in production shape.** The app connects as the table owner, and owners bypass RLS; the policies only bite once deployment uses the `ironforge_app` role. Wire that in the Terraform/Cloud Run work.
+3. **Sync endpoints** (`GET /sync` cursor pull, mutation queue with idempotency key) are not built. The columns they need (`updatedAt`, `version`, `deletedAt`) already ship on every syncable table, so the module is additive.
+4. **Video and billing** remain P1, untouched.
