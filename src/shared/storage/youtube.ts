@@ -27,25 +27,41 @@ export function extractYoutubeVideoId(input: string): string | null {
   return null;
 }
 
+const BROWSER_USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+
 export type YoutubeCheck = { embeddable: true; title: string } | { embeddable: false };
 
 /**
- * oEmbed answers non-2xx for private, deleted and non-embeddable videos, needs no
- * API key and has no quota. Without it a broken video only fails in front of the athlete.
+ * Two checks, because neither is enough alone. oEmbed catches private and deleted
+ * videos but answers 200 for videos whose owner blocked embedding — those only fail
+ * in front of the athlete, inside the player. The watch page carries
+ * `playableInEmbed`, which is the flag that decides whether the video plays in the app.
  */
 export async function checkYoutubeEmbeddable(videoId: string): Promise<YoutubeCheck> {
-  const endpoint = `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`;
-
   try {
-    const response = await fetch(endpoint, { signal: AbortSignal.timeout(5000) });
+    const oembed = await fetch(
+      `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`,
+      { signal: AbortSignal.timeout(5000) },
+    );
 
-    if (!response.ok) {
+    if (!oembed.ok) {
       return { embeddable: false };
     }
 
-    const payload = (await response.json()) as { title?: string };
+    const payload = (await oembed.json()) as { title?: string };
+    const title = payload.title ?? '';
 
-    return { embeddable: true, title: payload.title ?? '' };
+    const watch = await fetch(`https://www.youtube.com/watch?v=${videoId}`, {
+      headers: { 'user-agent': BROWSER_USER_AGENT },
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (watch.ok && (await watch.text()).includes('"playableInEmbed":false')) {
+      return { embeddable: false };
+    }
+
+    return { embeddable: true, title };
   } catch {
     // Fails open on purpose: our own network being down must not stop a coach
     // from cataloguing a video. The periodic revalidation catches it later.

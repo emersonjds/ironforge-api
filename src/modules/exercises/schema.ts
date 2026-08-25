@@ -22,6 +22,7 @@ export const exerciseSchema = z.object({
   difficultyLevel: experienceSchema,
   requiresSpotter: z.boolean(),
   riskFlags: z.array(z.string()),
+  instructions: z.string().nullable(),
   ownerCoachId: z.uuid().nullable(),
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -55,6 +56,7 @@ export const createExerciseBodySchema = z.object({
   difficultyLevel: experienceSchema.default('intermediate'),
   requiresSpotter: z.boolean().default(false),
   riskFlags: z.array(z.string()).default([]),
+  instructions: z.string().max(2000).nullable().optional(),
 });
 
 export const updateExerciseBodySchema = createExerciseBodySchema.partial();
