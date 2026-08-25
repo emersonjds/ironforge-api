@@ -1,3 +1,7 @@
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import postgres from 'postgres';
+import { createDatabase } from '../../src/shared/db/client.js';
+
 export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? 'postgres://ironforge:ironforge@localhost:5432/ironforge_test';
 
@@ -12,3 +16,46 @@ export const TEST_ENV = {
   REFRESH_TOKEN_TTL_DAYS: '30',
   CORS_ORIGINS: '',
 } satisfies NodeJS.ProcessEnv;
+
+export function databaseUrlFor(suite: string): string {
+  const url = new URL(TEST_DATABASE_URL);
+  url.pathname = `/${databaseNameFor(suite)}`;
+
+  return url.toString();
+}
+
+export function databaseNameFor(suite: string): string {
+  const base = new URL(TEST_DATABASE_URL).pathname.replace('/', '');
+
+  return `${base}_${suite}`.slice(0, 63);
+}
+
+export async function provisionDatabaseFor(suite: string): Promise<void> {
+  const name = databaseNameFor(suite);
+  const admin = postgres(adminUrl(), { max: 1 });
+
+  try {
+    const [existing] = await admin`select 1 from pg_database where datname = ${name}`;
+
+    if (!existing) {
+      await admin.unsafe(`create database "${name}"`);
+    }
+  } finally {
+    await admin.end();
+  }
+
+  const { db, client } = createDatabase(databaseUrlFor(suite), 1);
+
+  try {
+    await migrate(db, { migrationsFolder: './drizzle' });
+  } finally {
+    await client.end();
+  }
+}
+
+function adminUrl(): string {
+  const url = new URL(TEST_DATABASE_URL);
+  url.pathname = '/postgres';
+
+  return url.toString();
+}

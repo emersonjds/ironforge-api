@@ -219,14 +219,8 @@ describe('auth', () => {
     const statuses = [first.statusCode, second.statusCode].sort();
     expect(statuses).toEqual([200, 401]);
 
-    const succeeded = first.statusCode === 200 ? first : second;
-
-    const followUp = await app.inject({
-      method: 'POST',
-      url: '/auth/refresh',
-      payload: { refreshToken: succeeded.json().refreshToken },
-    });
-    expect(followUp.statusCode).toBe(401);
+    const rejected = first.statusCode === 401 ? first : second;
+    expect(rejected.json().error.code).toBe('REFRESH_TOKEN_REUSED');
   });
 
   it('rotates the refresh token and revokes the family on reuse', async () => {

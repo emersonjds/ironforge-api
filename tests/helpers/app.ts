@@ -1,34 +1,30 @@
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeEach } from 'vitest';
+import { afterAll, beforeEach, expect } from 'vitest';
 import { loadEnv } from '../../src/shared/config/env.js';
 import { createDatabase } from '../../src/shared/db/client.js';
 import { buildApp } from '../../src/shared/http/app.js';
-import { TEST_ENV } from './env.js';
+import { TEST_ENV, databaseUrlFor, provisionDatabaseFor } from './env.js';
 
-const TABLES = [
-  'load_history_entries',
-  'set_logs',
-  'sessions',
-  'assigned_plans',
-  'plan_templates',
-  'exercises',
-  'refresh_tokens',
-  'athlete_invites',
-  'coach_athlete_relations',
-  'athlete_profiles',
-  'coach_profiles',
-  'users',
-];
-
+/**
+ * Every test file gets its own database. Sharing one lets the truncate of a file
+ * wipe rows another file is mid-test on, which surfaces as foreign keys pointing
+ * at users that vanished.
+ */
 export async function createTestApp() {
-  const env = loadEnv(TEST_ENV);
+  const suite = suiteNameFromPath(expect.getState().testPath);
+
+  await provisionDatabaseFor(suite);
+
+  const env = loadEnv({ ...TEST_ENV, DATABASE_URL: databaseUrlFor(suite) });
   const { db, client } = createDatabase(env.DATABASE_URL, 5);
   const app = await buildApp({ env, db });
 
   await app.ready();
 
+  const tables = await listTables(db);
+
   beforeEach(async () => {
-    await db.execute(sql.raw(`truncate table ${TABLES.join(', ')} restart identity cascade`));
+    await db.execute(sql.raw(`truncate table ${tables.join(', ')} restart identity cascade`));
   });
 
   afterAll(async () => {
@@ -37,6 +33,22 @@ export async function createTestApp() {
   });
 
   return { app, db };
+}
+
+function suiteNameFromPath(testPath: string | undefined): string {
+  const file = testPath?.split('/').pop() ?? 'shared';
+
+  return file.replace(/\.test\.ts$/, '').replace(/[^a-z0-9]+/gi, '_');
+}
+
+async function listTables(db: ReturnType<typeof createDatabase>['db']) {
+  const rows = await db.execute<{ table_name: string }>(
+    sql`select table_name from information_schema.tables
+        where table_schema = 'public' and table_type = 'BASE TABLE'
+          and table_name <> '__drizzle_migrations'`,
+  );
+
+  return rows.map((row) => `"${row.table_name}"`);
 }
 
 export async function registerCoach(

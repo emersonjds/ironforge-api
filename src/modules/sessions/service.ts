@@ -7,12 +7,6 @@ import {
   NotFoundError,
 } from '../../shared/http/errors.js';
 import { withTenant, type Transaction } from '../../shared/tenancy/with-tenant.js';
-
-const UNIQUE_VIOLATION = '23505';
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === UNIQUE_VIOLATION;
-}
 import type { SessionRecord, SessionsRepository, SetLogRecord } from './repository.js';
 import type {
   ListSessionsQuery,
@@ -23,6 +17,18 @@ import type {
   UpdateSessionBody,
   UpdateSetBody,
 } from './schema.js';
+
+const UNIQUE_VIOLATION = '23505';
+
+function hasPostgresCode(error: unknown, code: string): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  const cause = error instanceof Error ? error.cause : undefined;
+
+  return hasPostgresCode(error, UNIQUE_VIOLATION) || hasPostgresCode(cause, UNIQUE_VIOLATION);
+}
 
 type AthleteScope = { role: 'athlete'; athleteId: string };
 type CoachScope = { role: 'coach'; coachId: string; athleteId: string };

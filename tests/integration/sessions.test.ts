@@ -163,6 +163,44 @@ describe('sessions', () => {
     expect(detail.json().sets).toHaveLength(1);
   });
 
+  it('returns 409, not 500, when a client-supplied set id collides with one under another session', async () => {
+    const athleteA = await registerAthlete(app, { email: 'set-owner@ironforge.test' });
+    const athleteB = await registerAthlete(app, { email: 'set-other@ironforge.test' });
+    const exercise = await seedExercise();
+
+    const startA = await app.inject({
+      method: 'POST',
+      url: '/sessions',
+      headers: bearer(athleteA.accessToken),
+      payload: { startedAt: new Date().toISOString() },
+    });
+    const startB = await app.inject({
+      method: 'POST',
+      url: '/sessions',
+      headers: bearer(athleteB.accessToken),
+      payload: { startedAt: new Date().toISOString() },
+    });
+    const clientId = '22222222-2222-4222-8222-222222222222';
+
+    const setA = await app.inject({
+      method: 'POST',
+      url: `/sessions/${startA.json().id}/sets`,
+      headers: bearer(athleteA.accessToken),
+      payload: logSetPayload({ id: clientId, exerciseId: exercise.id }),
+    });
+    expect(setA.statusCode).toBe(201);
+
+    const setBAttempt = await app.inject({
+      method: 'POST',
+      url: `/sessions/${startB.json().id}/sets`,
+      headers: bearer(athleteB.accessToken),
+      payload: logSetPayload({ id: clientId, exerciseId: exercise.id }),
+    });
+
+    expect(setBAttempt.statusCode).toBe(409);
+    expect(setBAttempt.json().error.code).toBe('SET_ALREADY_EXISTS');
+  });
+
   it('preserves the original weight only on the first correction', async () => {
     const athlete = await registerAthlete(app);
     const exercise = await seedExercise();
