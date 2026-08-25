@@ -14,6 +14,10 @@ const envSchema = z.object({
   STORAGE_BUCKET: z.string().default('ironforge-videos'),
   STORAGE_ACCESS_KEY: z.string().optional(),
   STORAGE_SECRET_KEY: z.string().optional(),
+  STORAGE_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === 'true')),
   CORS_ORIGINS: z
     .string()
     .default('')
