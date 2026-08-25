@@ -8,9 +8,11 @@ import {
   athleteProfiles,
   coachAthleteRelations,
   coachProfiles,
+  exerciseDemos,
   exercises,
   planTemplates,
   users,
+  videos,
 } from '../src/shared/db/schema/index.js';
 import type { PlanDay } from '../src/shared/domain/plan.js';
 
@@ -162,9 +164,61 @@ if (existingPlan) {
   });
 }
 
+const coachDemo = {
+  exerciseName: 'Puxada frontal',
+  youtubeId: 'CAwf7n6Luuc',
+  title: 'Puxada frontal — como eu quero que você faça',
+  coachNote: 'Desce controlado em 3 segundos e não deixa o tronco balançar.',
+};
+
+const [demoExercise] = await db
+  .select({ id: exercises.id })
+  .from(exercises)
+  .where(and(eq(exercises.name, coachDemo.exerciseName), isNull(exercises.ownerCoachId)))
+  .limit(1);
+
+if (demoExercise) {
+  const [existingVideo] = await db
+    .select({ id: videos.id })
+    .from(videos)
+    .where(and(eq(videos.coachId, coachUser.id), eq(videos.youtubeVideoId, coachDemo.youtubeId)))
+    .limit(1);
+
+  const videoId =
+    existingVideo?.id ??
+    (
+      await db
+        .insert(videos)
+        .values({
+          coachId: coachUser.id,
+          source: 'youtube',
+          title: coachDemo.title,
+          status: 'ready',
+          youtubeVideoId: coachDemo.youtubeId,
+          thumbnailUrl: `https://i.ytimg.com/vi/${coachDemo.youtubeId}/hqdefault.jpg`,
+        })
+        .returning({ id: videos.id })
+    )[0]!.id;
+
+  await db
+    .insert(exerciseDemos)
+    .values({
+      exerciseId: demoExercise.id,
+      videoId,
+      coachId: coachUser.id,
+      isPrimary: true,
+      coachNote: coachDemo.coachNote,
+    })
+    .onConflictDoUpdate({
+      target: [exerciseDemos.exerciseId, exerciseDemos.videoId, exerciseDemos.coachId],
+      set: { isPrimary: true, coachNote: coachDemo.coachNote },
+    });
+}
+
 await client.end();
 
 console.log('Demo account ready.');
 console.log(`  coach:   ${COACH_EMAIL} / ${PASSWORD}`);
 console.log(`  athlete: ${ATHLETE_EMAIL} / ${PASSWORD}`);
+console.log(`  demo:    1 coach video on ${coachDemo.exerciseName}`);
 console.log(`  plan:    2 days, ${PULL_DAY.length + PUSH_DAY.length} exercises with real ids`);
