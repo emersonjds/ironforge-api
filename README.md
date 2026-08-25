@@ -18,8 +18,8 @@ API REST que serve o painel web do personal ([`ironforge-web`](../ironforge-web)
   <img src="https://img.shields.io/badge/Zod-4-3E67B1?style=flat-square&logo=zod&logoColor=white" alt="Zod" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?style=flat-square&logo=openapiinitiative&logoColor=white" alt="OpenAPI" />
   <img src="https://img.shields.io/badge/Vitest-4-6E9F18?style=flat-square&logo=vitest&logoColor=white" alt="Vitest" />
-  <img src="https://img.shields.io/badge/tests-65_passed-2EA043?style=flat-square&logo=vitest&logoColor=white" alt="Tests" />
-  <img src="https://img.shields.io/badge/coverage-91.5%25-2EA043?style=flat-square&logo=vitest&logoColor=white" alt="Coverage" />
+  <img src="https://img.shields.io/badge/tests-112_passed-2EA043?style=flat-square&logo=vitest&logoColor=white" alt="Tests" />
+  <img src="https://img.shields.io/badge/coverage-86.1%25-2EA043?style=flat-square&logo=vitest&logoColor=white" alt="Coverage" />
   <img src="https://img.shields.io/badge/license-Proprietary-555?style=flat-square" alt="License" />
 </p>
 
