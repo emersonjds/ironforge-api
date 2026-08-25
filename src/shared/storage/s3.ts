@@ -3,6 +3,7 @@ import {
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
+  type S3ClientConfig,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Env } from '../config/env.js';
@@ -18,21 +19,36 @@ export type Storage = {
   objectSize(key: string): Promise<number | null>;
 };
 
-export function createStorage(env: Env): Storage | null {
-  if (!env.STORAGE_ENDPOINT || !env.STORAGE_ACCESS_KEY || !env.STORAGE_SECRET_KEY) {
+/**
+ * STORAGE_ENDPOINT presence is what tells the client apart: unset means
+ * AWS S3 (resolve the regional endpoint, virtual-hosted style); set means a
+ * self-hosted or S3-compatible endpoint (MinIO, Cloudflare R2), which needs
+ * path-style requests unless STORAGE_FORCE_PATH_STYLE overrides it.
+ */
+export function resolveStorageClientConfig(env: Env): S3ClientConfig | null {
+  if (!env.STORAGE_ACCESS_KEY || !env.STORAGE_SECRET_KEY) {
     return null;
   }
 
-  const client = new S3Client({
+  return {
     endpoint: env.STORAGE_ENDPOINT,
     region: env.STORAGE_REGION,
-    forcePathStyle: true,
+    forcePathStyle: env.STORAGE_FORCE_PATH_STYLE ?? Boolean(env.STORAGE_ENDPOINT),
     credentials: {
       accessKeyId: env.STORAGE_ACCESS_KEY,
       secretAccessKey: env.STORAGE_SECRET_KEY,
     },
-  });
+  };
+}
 
+export function createStorage(env: Env): Storage | null {
+  const config = resolveStorageClientConfig(env);
+
+  if (!config) {
+    return null;
+  }
+
+  const client = new S3Client(config);
   const bucket = env.STORAGE_BUCKET;
 
   return {
