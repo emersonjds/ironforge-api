@@ -20,7 +20,7 @@ const PASSWORD = 'demo-ironforge-2026';
 const COACH_EMAIL = 'personal@ironforge.test';
 const ATHLETE_EMAIL = 'aluno@ironforge.test';
 
-const PULL_DAY = [
+const BACK_BICEPS_DAY = [
   'Puxada frontal',
   'Remada curvada com barra',
   'Remada sentada na polia',
@@ -28,7 +28,7 @@ const PULL_DAY = [
   'Rosca direta com barra',
 ];
 
-const PUSH_DAY = [
+const CHEST_SHOULDERS_DAY = [
   'Supino reto com barra',
   'Supino inclinado com halteres',
   'Desenvolvimento militar',
@@ -122,15 +122,15 @@ await db
   });
 
 const days = [
-  await resolveDay(PULL_DAY, 'A', 'Pull A'),
-  await resolveDay(PUSH_DAY, 'B', 'Push B'),
+  await resolveDay(BACK_BICEPS_DAY, 'A', 'Costas e Bíceps'),
+  await resolveDay(CHEST_SHOULDERS_DAY, 'B', 'Peito, Ombros e Tríceps'),
 ];
 
 const [template] = await db
   .insert(planTemplates)
   .values({
     coachId: coachUser.id,
-    name: 'Full Body 4x — Pull e Push',
+    name: 'Treino AB — Hipertrofia',
     weeks: 8,
     targetLevel: 'intermediate',
     targetGoal: 'hypertrophy',
@@ -155,7 +155,7 @@ if (existingPlan) {
     athleteId: athleteUser.id,
     coachId: coachUser.id,
     templateId: template!.id,
-    name: 'Full Body 4x — Pull e Push',
+    name: 'Treino AB — Hipertrofia',
     weeks: 8,
     startDate: new Date().toISOString().slice(0, 10),
     status: 'active',
@@ -221,4 +221,4 @@ console.log('Demo account ready.');
 console.log(`  coach:   ${COACH_EMAIL} / ${PASSWORD}`);
 console.log(`  athlete: ${ATHLETE_EMAIL} / ${PASSWORD}`);
 console.log(`  demo:    1 coach video on ${coachDemo.exerciseName}`);
-console.log(`  plan:    2 days, ${PULL_DAY.length + PUSH_DAY.length} exercises with real ids`);
+console.log(`  plan:    2 days, ${BACK_BICEPS_DAY.length + CHEST_SHOULDERS_DAY.length} exercises with real ids`);
