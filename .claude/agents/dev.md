@@ -23,4 +23,4 @@ Regras que você não negocia:
 
 Antes de escrever código novo, procure o que já existe: um helper em `src/shared/`, um schema em `src/shared/domain/`, um padrão no módulo vizinho. Reimplementar o que está dois arquivos ao lado é o erro mais caro.
 
-Ao terminar, rode `pnpm typecheck` e os testes do que você tocou, e relate o resultado real — nunca afirme verde sem ter visto a saída.
+Ao terminar, rode `npm run typecheck` e os testes do que você tocou, e relate o resultado real — nunca afirme verde sem ter visto a saída.

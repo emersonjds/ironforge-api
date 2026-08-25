@@ -27,16 +27,16 @@ API REST que serve o painel web do personal ([`ironforge-web`](../ironforge-web)
 
 ## Como rodar do zero
 
-Pré-requisitos: **Node 22+**, **pnpm 10+** e **Docker**.
+Pré-requisitos: **Node 22+**, **npm 10+** e **Docker**.
 
 ```bash
-pnpm install
+npm install
 cp .env.example .env
 docker compose up -d          # Postgres 16 em :5432 e MinIO em :9000
-pnpm db:migrate               # aplica as migrations
-pnpm db:seed                  # popula o catálogo global de exercícios
-pnpm db:seed:demos            # vincula os vídeos de demonstração aos exercícios
-pnpm dev                      # API em http://localhost:3333
+npm run db:migrate               # aplica as migrations
+npm run db:seed                  # popula o catálogo global de exercícios
+npm run db:seed:demos            # vincula os vídeos de demonstração aos exercícios
+npm run dev                      # API em http://localhost:3333
 ```
 
 Swagger UI: **http://localhost:3333/docs** · Health check: `GET /health`
@@ -45,26 +45,26 @@ Para rodar os testes é preciso um banco separado, criado uma única vez:
 
 ```bash
 docker exec ironforge-postgres psql -U ironforge -d postgres -c "create database ironforge_test"
-pnpm test
+npm run test
 ```
 
 ## Comandos
 
 | Comando | O que faz |
 |---|---|
-| `pnpm dev` | Sobe a API com reload |
-| `pnpm typecheck` | Checagem de tipos |
-| `pnpm lint` | ESLint |
-| `pnpm test` | Testes de integração contra Postgres real |
-| `pnpm test:coverage` | Testes com relatório de cobertura |
-| `pnpm db:generate` | Gera migration a partir do schema Drizzle |
-| `pnpm db:migrate` | Aplica as migrations |
-| `pnpm db:seed` | Popula o catálogo global de exercícios |
-| `pnpm db:seed:demos` | Vincula os vídeos de demonstração ao catálogo |
-| `pnpm check:storage` | Testa upload e download assinados contra o storage |
-| `pnpm db:studio` | Drizzle Studio |
-| `pnpm openapi:generate` | Regenera `docs/openapi.json` |
-| `pnpm build` / `pnpm start` | Compila e roda em produção |
+| `npm run dev` | Sobe a API com reload |
+| `npm run typecheck` | Checagem de tipos |
+| `npm run lint` | ESLint |
+| `npm run test` | Testes de integração contra Postgres real |
+| `npm run test:coverage` | Testes com relatório de cobertura |
+| `npm run db:generate` | Gera migration a partir do schema Drizzle |
+| `npm run db:migrate` | Aplica as migrations |
+| `npm run db:seed` | Popula o catálogo global de exercícios |
+| `npm run db:seed:demos` | Vincula os vídeos de demonstração ao catálogo |
+| `npm run check:storage` | Testa upload e download assinados contra o storage |
+| `npm run db:studio` | Drizzle Studio |
+| `npm run openapi:generate` | Regenera `docs/openapi.json` |
+| `npm run build` / `npm run start` | Compila e roda em produção |
 
 ## Estrutura
 
@@ -98,7 +98,7 @@ Cada módulo segue a mesma divisão: `route.ts` só faz HTTP e declara os schema
 Os schemas Zod das rotas geram `docs/openapi.json`. Web e app produzem seu SDK tipado a partir desse arquivo — uma mudança de contrato quebra o build deles, não o runtime do usuário. Toda rota nova regenera o contrato no mesmo commit:
 
 ```bash
-pnpm openapi:generate
+npm run openapi:generate
 ```
 
 ## Isolamento entre personais

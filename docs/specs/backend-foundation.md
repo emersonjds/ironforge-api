@@ -17,7 +17,7 @@ A single Fastify service exposing a REST API, with Zod schemas as the one defini
 
 | Area | Choice | Rationale |
 |---|---|---|
-| Runtime | Node 22 LTS + pnpm | Cloud Run first-class, aligns with the web panel |
+| Runtime | Node 22 LTS + npm | Cloud Run first-class; one package manager across the three repos |
 | Framework | Fastify + `fastify-type-provider-zod` | ADR 0001 |
 | ORM | Drizzle 0.44.x | ADR 0002 |
 | Contract | OpenAPI 3.1 generated from route schemas | ADR 0003 |
@@ -111,14 +111,14 @@ Unit tests only where logic is pure and branchy enough to deserve isolation: sna
 
 ## Contract delivery
 
-`pnpm openapi:generate` writes `docs/openapi.json` from the live route schemas. Swagger UI is served at `/docs` in non-production. Both clients generate their typed SDK from that file, so a breaking change surfaces at their build, not at runtime. CI runs `oasdiff` against the previous version and fails on an unannounced breaking change.
+`npm run openapi:generate` writes `docs/openapi.json` from the live route schemas. Swagger UI is served at `/docs` in non-production. Both clients generate their typed SDK from that file, so a breaking change surfaces at their build, not at runtime. CI runs `oasdiff` against the previous version and fails on an unannounced breaking change.
 
 ## Verification
 
 Done on 2026-08-24, on a real server rather than tests alone:
 
-- `pnpm typecheck`, `pnpm lint` and `pnpm test` green — 8 files, 65 tests, 91.5% line coverage.
-- `docker compose up` + `pnpm db:migrate` + `pnpm db:seed` + `pnpm dev` produce a working API; `/docs` renders all 40 operations, each with tag, summary and response schema.
+- `npm run typecheck`, `npm run lint` and `npm run test` green — 8 files, 65 tests, 91.5% line coverage.
+- `docker compose up` + `npm run db:migrate` + `npm run db:seed` + `npm run dev` produce a working API; `/docs` renders all 40 operations, each with tag, summary and response schema.
 - End-to-end run against the live server: coach registers, invites, the athlete accepts the invite and lands as `active`, the coach builds a template and assigns it, the athlete logs a session with a warmup and a working set, the warmup stays out of load history, and the coach reads the resulting personal record. A second coach gets 404 on that athlete, on their sessions and on their assignment.
 - `tests/integration/tenancy.test.ts` proves the RLS layer directly: it connects as the non-owner `ironforge_app` role and asserts that a tenant set in one transaction does not survive into the next one on the same pooled connection.
 
