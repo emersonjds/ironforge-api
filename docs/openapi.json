@@ -3620,6 +3620,16 @@
                               "type": "string"
                             }
                           },
+                          "instructions": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "ownerCoachId": {
                             "anyOf": [
                               {
@@ -3656,6 +3666,7 @@
                           "difficultyLevel",
                           "requiresSpotter",
                           "riskFlags",
+                          "instructions",
                           "ownerCoachId",
                           "createdAt",
                           "updatedAt"
@@ -3895,6 +3906,17 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "instructions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -4065,6 +4087,16 @@
                         "type": "string"
                       }
                     },
+                    "instructions": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ownerCoachId": {
                       "anyOf": [
                         {
@@ -4101,6 +4133,7 @@
                     "difficultyLevel",
                     "requiresSpotter",
                     "riskFlags",
+                    "instructions",
                     "ownerCoachId",
                     "createdAt",
                     "updatedAt"
@@ -4416,6 +4449,16 @@
                         "type": "string"
                       }
                     },
+                    "instructions": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ownerCoachId": {
                       "anyOf": [
                         {
@@ -4452,6 +4495,7 @@
                     "difficultyLevel",
                     "requiresSpotter",
                     "riskFlags",
+                    "instructions",
                     "ownerCoachId",
                     "createdAt",
                     "updatedAt"
@@ -4709,6 +4753,17 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "instructions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -4885,6 +4940,16 @@
                         "type": "string"
                       }
                     },
+                    "instructions": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ownerCoachId": {
                       "anyOf": [
                         {
@@ -4921,6 +4986,7 @@
                     "difficultyLevel",
                     "requiresSpotter",
                     "riskFlags",
+                    "instructions",
                     "ownerCoachId",
                     "createdAt",
                     "updatedAt"
