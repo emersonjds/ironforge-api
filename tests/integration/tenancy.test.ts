@@ -2,9 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { TEST_DATABASE_URL } from '../helpers/env.js';
+import { databaseUrlFor, provisionDatabaseFor } from '../helpers/env.js';
 
-const owner = postgres(TEST_DATABASE_URL, { max: 1 });
+await provisionDatabaseFor('tenancy');
+
+const TENANCY_DATABASE_URL = databaseUrlFor('tenancy');
+const owner = postgres(TENANCY_DATABASE_URL, { max: 1 });
 
 const coachA = randomUUID();
 const coachB = randomUUID();
@@ -257,11 +260,105 @@ describe('orphan row policies', () => {
   });
 });
 
+describe('video policies', () => {
+  const coachA = randomUUID();
+  const coachB = randomUUID();
+  const exerciseId = randomUUID();
+  const platformVideo = randomUUID();
+  const coachVideo = randomUUID();
+
+  beforeEach(async () => {
+    await owner`truncate table exercise_demos, videos, exercises, coach_profiles, users restart identity cascade`;
+
+    for (const [id, slug] of [
+      [coachA, 'video-coach-a'],
+      [coachB, 'video-coach-b'],
+    ] as [string, string][]) {
+      await owner`
+        insert into users (id, email, password_hash, display_name)
+        values (${id}, ${`${slug}@ironforge.test`}, 'x', ${slug})
+      `;
+      await owner`insert into coach_profiles (user_id, slug) values (${id}, ${slug})`;
+    }
+
+    await owner`
+      insert into exercises (id, name, primary_muscle, equipment, movement_pattern)
+      values (${exerciseId}, 'Barbell Bench Press', 'chest', 'barbell', 'push_h')
+    `;
+    await owner`
+      insert into videos (id, coach_id, source, title, status, youtube_video_id)
+      values (${platformVideo}, null, 'youtube', 'Platform demo', 'ready', 'rT7DgCr-3pg')
+    `;
+    await owner`
+      insert into videos (id, coach_id, source, title, status, youtube_video_id)
+      values (${coachVideo}, ${coachA}, 'youtube', 'Coach A demo', 'ready', 'vcBig73ojpE')
+    `;
+  });
+
+  it('shows the platform catalog and own videos, never another coach video', async () => {
+    const rows = await asAppRole(coachB, (tx) => tx`select id, coach_id from videos order by title`);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.id).toBe(platformVideo);
+  });
+
+  it('refuses to write a video into the platform catalog', async () => {
+    await expect(
+      asAppRole(
+        coachA,
+        (tx) => tx`insert into videos (coach_id, source, title, status)
+                   values (null, 'youtube', 'Fake platform video', 'ready')`,
+      ),
+    ).rejects.toThrow(/row-level security/i);
+  });
+
+  it('refuses to write a video owned by another coach', async () => {
+    await expect(
+      asAppRole(
+        coachA,
+        (tx) => tx`insert into videos (coach_id, source, title, status)
+                   values (${coachB}, 'youtube', 'Hijacked', 'ready')`,
+      ),
+    ).rejects.toThrow(/row-level security/i);
+  });
+
+  it('refuses to create a demo link owned by the platform', async () => {
+    await expect(
+      asAppRole(
+        coachA,
+        (tx) => tx`insert into exercise_demos (exercise_id, video_id, coach_id, is_primary)
+                   values (${exerciseId}, ${platformVideo}, null, true)`,
+      ),
+    ).rejects.toThrow(/row-level security/i);
+  });
+
+  it('refuses to create a demo link owned by another coach', async () => {
+    await expect(
+      asAppRole(
+        coachA,
+        (tx) => tx`insert into exercise_demos (exercise_id, video_id, coach_id, is_primary)
+                   values (${exerciseId}, ${coachVideo}, ${coachB}, true)`,
+      ),
+    ).rejects.toThrow(/row-level security/i);
+  });
+
+  it('allows a coach to link the platform video under their own note', async () => {
+    const rows = await asAppRole(
+      coachA,
+      (tx) => tx`insert into exercise_demos (exercise_id, video_id, coach_id, is_primary, coach_note)
+                 values (${exerciseId}, ${platformVideo}, ${coachA}, true, 'Pega aberta')
+                 returning video_id, coach_id`,
+    );
+
+    expect(rows[0]!.coach_id).toBe(coachA);
+  });
+});
+
 describe('withTenant', () => {
   it('sets the tenant inside the transaction and clears it after commit', async () => {
     const { createDatabase } = await import('../../src/shared/db/client.js');
     const { withTenant } = await import('../../src/shared/tenancy/with-tenant.js');
-    const { db, client } = createDatabase(TEST_DATABASE_URL, 1);
+    const { db, client } = createDatabase(TENANCY_DATABASE_URL, 1);
 
     const inside = await withTenant(db, coachA, async (tx) => {
       const result = await tx.execute<{ value: string | null }>(
