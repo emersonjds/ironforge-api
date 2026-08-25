@@ -8,9 +8,14 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Env } from '../config/env.js';
 
 export type Storage = {
-  presignPut(key: string, contentType: string, expiresInSeconds: number): Promise<string>;
+  presignPut(
+    key: string,
+    contentType: string,
+    contentLength: number,
+    expiresInSeconds: number,
+  ): Promise<string>;
   presignGet(key: string, expiresInSeconds: number): Promise<string>;
-  objectExists(key: string): Promise<boolean>;
+  objectSize(key: string): Promise<number | null>;
 };
 
 export function createStorage(env: Env): Storage | null {
@@ -31,10 +36,15 @@ export function createStorage(env: Env): Storage | null {
   const bucket = env.STORAGE_BUCKET;
 
   return {
-    presignPut(key, contentType, expiresInSeconds) {
+    presignPut(key, contentType, contentLength, expiresInSeconds) {
       return getSignedUrl(
         client,
-        new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType }),
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          ContentType: contentType,
+          ContentLength: contentLength,
+        }),
         { expiresIn: expiresInSeconds },
       );
     },
@@ -45,13 +55,13 @@ export function createStorage(env: Env): Storage | null {
       });
     },
 
-    async objectExists(key) {
+    async objectSize(key) {
       try {
-        await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+        const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
 
-        return true;
+        return head.ContentLength ?? null;
       } catch {
-        return false;
+        return null;
       }
     },
   };

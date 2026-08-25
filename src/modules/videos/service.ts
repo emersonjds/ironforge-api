@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { Storage } from '../../shared/storage/s3.js';
-import { extractYoutubeVideoId, youtubeUrls } from '../../shared/storage/youtube.js';
+import {
+  checkYoutubeEmbeddable,
+  extractYoutubeVideoId,
+  youtubeUrls,
+  type YoutubeCheck,
+} from '../../shared/storage/youtube.js';
 import {
   AppError,
   BadRequestError,
@@ -19,7 +24,8 @@ import type {
   UpdateVideoBody,
 } from './schema.js';
 
-const UPLOAD_URL_TTL_SECONDS = 15 * 60;
+/** 300 MB on gym wifi takes longer than 15 minutes; the URL must outlive the upload it authorizes. */
+const UPLOAD_URL_TTL_SECONDS = 60 * 60;
 const PLAYBACK_URL_TTL_SECONDS = 60 * 60;
 
 const EXTENSION_BY_MIME: Record<string, string> = {
@@ -32,8 +38,10 @@ const EXTENSION_BY_MIME: Record<string, string> = {
 export function createVideosService(deps: {
   repository: VideosRepository;
   storage: Storage | null;
+  checkYoutube?: (videoId: string) => Promise<YoutubeCheck>;
 }) {
   const { repository, storage } = deps;
+  const checkYoutube = deps.checkYoutube ?? checkYoutubeEmbeddable;
 
   function requireStorage(): Storage {
     if (!storage) {
@@ -48,12 +56,20 @@ export function createVideosService(deps: {
   }
 
   async function resolvePlayback(video: VideoRecord): Promise<Playback> {
-    if (video.source === 'youtube' && video.youtubeVideoId) {
-      return { kind: 'youtube', youtubeVideoId: video.youtubeVideoId, ...youtubeUrls(video.youtubeVideoId) };
+    if (video.status !== 'ready') {
+      return { kind: 'unavailable', reason: video.errorReason ?? `Video is ${video.status}.` };
     }
 
-    if (video.status !== 'ready' || !video.storageKey) {
-      return { kind: 'unavailable', reason: video.errorReason ?? `Video is ${video.status}.` };
+    if (video.source === 'youtube' && video.youtubeVideoId) {
+      return {
+        kind: 'youtube',
+        youtubeVideoId: video.youtubeVideoId,
+        ...youtubeUrls(video.youtubeVideoId),
+      };
+    }
+
+    if (!video.storageKey) {
+      return { kind: 'unavailable', reason: 'Video has no stored file.' };
     }
 
     if (!storage) {
@@ -133,6 +149,7 @@ export function createVideosService(deps: {
         uploadUrl: await objectStorage.presignPut(
           storageKey,
           body.contentType,
+          body.sizeBytes,
           UPLOAD_URL_TTL_SECONDS,
         ),
         expiresAt: new Date(Date.now() + UPLOAD_URL_TTL_SECONDS * 1000),
@@ -147,11 +164,25 @@ export function createVideosService(deps: {
         throw new BadRequestError('NOT_AN_UPLOAD', 'This video was not created as an upload.');
       }
 
-      if (!(await objectStorage.objectExists(video.storageKey))) {
+      const storedSize = await objectStorage.objectSize(video.storageKey);
+
+      if (storedSize === null) {
         throw new ConflictError('UPLOAD_NOT_FOUND', 'No uploaded object found for this video.');
       }
 
-      const updated = await repository.update(id, { status: 'ready', errorReason: null });
+      if (video.sizeBytes !== null && storedSize !== video.sizeBytes) {
+        throw new ConflictError(
+          'UPLOAD_SIZE_MISMATCH',
+          'The stored file does not match the size declared when the upload was requested.',
+          { declared: video.sizeBytes, stored: storedSize },
+        );
+      }
+
+      const updated = await repository.update(id, {
+        status: 'ready',
+        errorReason: null,
+        sizeBytes: storedSize,
+      });
 
       return { ...updated, playback: await resolvePlayback(updated) };
     },
@@ -160,7 +191,18 @@ export function createVideosService(deps: {
       const youtubeVideoId = extractYoutubeVideoId(body.url);
 
       if (!youtubeVideoId) {
-        throw new BadRequestError('INVALID_YOUTUBE_URL', 'Could not read a YouTube id from this URL.');
+        throw new BadRequestError(
+          'INVALID_YOUTUBE_URL',
+          'Could not read a YouTube id from this URL.',
+        );
+      }
+
+      if (!(await checkYoutube(youtubeVideoId)).embeddable) {
+        throw new BadRequestError(
+          'YOUTUBE_NOT_EMBEDDABLE',
+          'This video is private, removed, or its owner disabled embedding.',
+          { youtubeVideoId },
+        );
       }
 
       const created = await repository.insert({

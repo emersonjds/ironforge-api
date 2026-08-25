@@ -98,6 +98,34 @@ describe('videos', () => {
     expect(response.json().error.code).toBe('STORAGE_UNAVAILABLE');
   });
 
+  it('marks a video unavailable while it is not ready, whatever the source', async () => {
+    const schema = await import('../../src/shared/db/schema/index.js');
+    const coach = await registerCoach(app);
+
+    const [pending] = await db
+      .insert(schema.videos)
+      .values({
+        coachId: coach.user.coachId,
+        source: 'youtube',
+        title: 'Still processing',
+        status: 'error',
+        errorReason: 'Owner disabled embedding.',
+        youtubeVideoId: 'rT7DgCr-3pg',
+      })
+      .returning({ id: schema.videos.id });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/videos/${pending!.id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(response.json().playback).toEqual({
+      kind: 'unavailable',
+      reason: 'Owner disabled embedding.',
+    });
+  });
+
   it('rejects a non-video content type before reaching storage', async () => {
     const coach = await registerCoach(app);
 
