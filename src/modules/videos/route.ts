@@ -27,6 +27,7 @@ export const videosRoutes: FastifyPluginAsyncZod = async (app) => {
   const service = createVideosService({
     repository: createVideosRepository(app.db),
     storage: createStorage(app.env),
+    ...(app.env.NODE_ENV === 'test' ? { checkYoutube: async () => ({ embeddable: true as const, title: '' }) } : {}),
   });
 
   app.get(
