@@ -1,7 +1,7 @@
 # Spec — Video library: upload, catalog link and playback
 
 - **Date:** 2026-08-24
-- **Status:** approved
+- **Status:** implemented — see [ADR 0007](../adr/0007-video-delivery.md) for the delivery decisions and the remaining risks
 - **Depends on:** [`backend-foundation`](./backend-foundation.md), ADR 0004 (GCS/CDN), `../ironforge-web/docs/specs/video-library.md`
 
 ## Problem
@@ -110,6 +110,16 @@ The contract is the deliverable, so `/docs` must be usable as a console, not jus
 - `bearerAuth` is declared and the **Authorize** button works, so an operator can register, paste the token and exercise every endpoint from the browser.
 - Every tag carries a description; every operation carries `operationId`, so generated SDKs get sane method names.
 - `pnpm openapi:generate` writes `docs/openapi.json` in the same commit as the routes.
+
+## Decisions taken during implementation
+
+Three things changed from the design above, each because building it exposed something the design missed.
+
+**A demo link belongs to the coach who created it.** `exercise_demos` originally had no owner column, which meant two coaches attaching the same platform video to the same exercise fought over one row: the second one's note overwrote the first, and the text was served to every athlete on the platform. The table now carries `coachId` (null = the platform's own link). Two coaches attach the same curated video with their own note and their own primary, and neither sees the other's. This also turned a bug into a feature the product wanted anyway — a coach adopting a catalog video and putting their own cue on it.
+
+**The uploaded size is verified, not trusted.** `sizeBytes` came from the client and nothing checked it, so a coach could declare 1 KB and PUT 5 GB. The pre-signed URL now signs `ContentLength`, and `complete` reads the real size from the object, rejecting a mismatch with `409 UPLOAD_SIZE_MISMATCH`. The upload URL also lives an hour instead of fifteen minutes — 300 MB on gym wifi outlasted the URL that authorized it.
+
+**A YouTube video is checked before it enters the library.** The id was extracted by regex and stored as `ready` without asking YouTube anything, so a private, deleted or non-embeddable video only failed in front of the athlete. Registration now calls oEmbed (no key, no quota) and answers `400 YOUTUBE_NOT_EMBEDDABLE`. It fails open when our own network is down — cataloguing must not depend on it — and the periodic revalidation is the backstop.
 
 ## Verification
 
