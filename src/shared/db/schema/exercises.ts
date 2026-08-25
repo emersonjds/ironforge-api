@@ -20,6 +20,7 @@ export const exercises = pgTable(
     difficultyLevel: experienceEnum('difficulty_level').notNull().default('intermediate'),
     requiresSpotter: boolean('requires_spotter').notNull().default(false),
     riskFlags: text('risk_flags').array().notNull().default(sql`'{}'`),
+    instructions: text('instructions'),
     ownerCoachId: uuid('owner_coach_id').references(() => coachProfiles.userId, {
       onDelete: 'restrict',
     }),

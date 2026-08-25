@@ -35,7 +35,8 @@ cp .env.example .env
 docker compose up -d          # Postgres 16 em :5432 e MinIO em :9000
 npm run db:migrate               # aplica as migrations
 npm run db:seed                  # popula o catálogo global de exercícios
-npm run db:seed:demos            # vincula os vídeos de demonstração aos exercícios
+npm run db:seed:videos           # vincula os vídeos de demonstração aos exercícios
+npm run db:seed:demo             # cria a conta de demonstração (personal, aluno e ficha)
 npm run dev                      # API em http://localhost:3333
 ```
 
@@ -60,7 +61,8 @@ npm run test
 | `npm run db:generate` | Gera migration a partir do schema Drizzle |
 | `npm run db:migrate` | Aplica as migrations |
 | `npm run db:seed` | Popula o catálogo global de exercícios |
-| `npm run db:seed:demos` | Vincula os vídeos de demonstração ao catálogo |
+| `npm run db:seed:videos` | Vincula os vídeos de demonstração ao catálogo |
+| `npm run db:seed:demo` | Cria a conta de demonstração com personal, aluno e ficha atribuída |
 | `npm run check:storage` | Testa upload e download assinados contra o storage |
 | `npm run db:studio` | Drizzle Studio |
 | `npm run openapi:generate` | Regenera `docs/openapi.json` |
