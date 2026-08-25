@@ -125,6 +125,10 @@ Ao tocar num exercício da ficha, o aluno recebe **primeiro a demonstração do 
 
 Sem storage configurado, só o upload responde `503 STORAGE_UNAVAILABLE`; YouTube, vínculos e reprodução seguem funcionando.
 
+**Um vídeo do YouTube só entra se tocar dentro do app.** No cadastro a API consulta o oEmbed (que pega vídeo privado ou removido) e também o `playableInEmbed` da página do vídeo — que é o que denuncia o dono ter bloqueado reprodução em outros sites. Sem essa segunda checagem o vídeo entra como saudável e só falha na frente do aluno, na academia.
+
+Cada exercício do catálogo carrega `instructions`: os passos de execução em português, um por linha. Quando existe um erro que machuca, ele vem na última linha prefixada com `Erro comum:`, para o cliente destacá-lo sem precisar adivinhar qual linha é.
+
 ## Regras de domínio que sustentam o produto
 
 - **Identidades paralelas, não coluna `role`.** `users` é a identidade; `coach_profiles` e `athlete_profiles` penduram nela. A mesma pessoa pode ser personal e aluno.
