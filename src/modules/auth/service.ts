@@ -1,0 +1,221 @@
+import { randomBytes } from 'node:crypto';
+import { hashPassword, verifyPassword } from '../../shared/auth/password.js';
+import { generateRefreshToken, hashToken, refreshTokenExpiry } from '../../shared/auth/tokens.js';
+import {
+  BadRequestError,
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+} from '../../shared/http/errors.js';
+import { InviteAlreadyAcceptedError, type AuthRepository, type UserRecord } from './repository.js';
+import type { AuthenticatedUserView, LoginBody, RegisterBody } from './schema.js';
+
+const DUMMY_PASSWORD_HASH = await hashPassword(randomBytes(32).toString('hex'));
+
+type SignAccessToken = (payload: {
+  sub: string;
+  email: string;
+  coachId?: string;
+  athleteId?: string;
+}) => string;
+
+export function createAuthService(deps: {
+  repository: AuthRepository;
+  signAccessToken: SignAccessToken;
+  refreshTokenTtlDays: number;
+}) {
+  const { repository, signAccessToken, refreshTokenTtlDays } = deps;
+
+  async function issueSession(user: UserRecord, familyId?: string) {
+    const { coachId, athleteId } = await repository.findProfiles(user.id);
+    const refresh = generateRefreshToken();
+    const stored = await repository.insertRefreshToken({
+      userId: user.id,
+      tokenHash: refresh.tokenHash,
+      familyId: familyId ?? refresh.familyId,
+      expiresAt: refreshTokenExpiry(refreshTokenTtlDays),
+    });
+
+    const accessToken = signAccessToken({
+      sub: user.id,
+      email: user.email,
+      ...(coachId ? { coachId } : {}),
+      ...(athleteId ? { athleteId } : {}),
+    });
+
+    return {
+      accessToken,
+      refreshToken: refresh.token,
+      storedTokenId: stored.id,
+      user: toUserView(user, coachId, athleteId),
+    };
+  }
+
+  return {
+    async register(body: RegisterBody) {
+      if (await repository.findUserByEmail(body.email)) {
+        throw new ConflictError('EMAIL_ALREADY_REGISTERED', 'This email is already registered.');
+      }
+
+      const passwordHash = await hashPassword(body.password);
+
+      if (body.profile === 'coach') {
+        const slug = body.slug ?? buildSlug(body.displayName);
+
+        if (await repository.isSlugTaken(slug)) {
+          throw new ConflictError('SLUG_ALREADY_TAKEN', 'This public page slug is already taken.');
+        }
+
+        const user = await repository.createCoach({
+          email: body.email,
+          passwordHash,
+          displayName: body.displayName,
+          slug,
+        });
+
+        return issueSession(user);
+      }
+
+      const invite = body.inviteToken
+        ? await repository.findPendingInvite(hashToken(body.inviteToken))
+        : undefined;
+
+      if (body.inviteToken && !invite) {
+        throw new BadRequestError('INVALID_INVITE', 'Invite token is invalid or already used.');
+      }
+
+      if (invite && invite.expiresAt.getTime() < Date.now()) {
+        throw new BadRequestError('INVITE_EXPIRED', 'Invite token has expired.');
+      }
+
+      if (invite?.email && invite.email.toLowerCase() !== body.email.toLowerCase()) {
+        throw new BadRequestError(
+          'INVITE_EMAIL_MISMATCH',
+          'This invite was issued for a different email address.',
+        );
+      }
+
+      if (invite) {
+        const maxAthletes = await repository.getCoachMaxAthletes(invite.coachId);
+
+        if (maxAthletes !== null && (await repository.countActiveAthletes(invite.coachId)) >= maxAthletes) {
+          throw new ConflictError('ATHLETE_LIMIT_REACHED', 'This coach has reached their athlete limit.');
+        }
+      }
+
+      try {
+        const user = await repository.createAthlete({
+          email: body.email,
+          passwordHash,
+          displayName: body.displayName,
+          coachId: invite?.coachId ?? null,
+          inviteId: invite?.id ?? null,
+        });
+
+        return await issueSession(user);
+      } catch (error) {
+        if (error instanceof InviteAlreadyAcceptedError) {
+          throw new BadRequestError('INVALID_INVITE', 'Invite token is invalid or already used.');
+        }
+
+        throw error;
+      }
+    },
+
+    async login(body: LoginBody) {
+      const user = await repository.findUserByEmail(body.email);
+      const valid = await verifyPassword(user?.passwordHash ?? DUMMY_PASSWORD_HASH, body.password);
+
+      if (!user || !valid) {
+        throw new UnauthorizedError('INVALID_CREDENTIALS', 'Email or password is incorrect.');
+      }
+
+      return issueSession(user);
+    },
+
+    async refresh(token: string) {
+      const stored = await repository.findRefreshToken(hashToken(token));
+
+      if (!stored) {
+        throw new UnauthorizedError('INVALID_REFRESH_TOKEN', 'Refresh token is invalid.');
+      }
+
+      if (stored.revokedAt) {
+        await repository.revokeFamily(stored.familyId);
+        throw new UnauthorizedError('REFRESH_TOKEN_REUSED', 'Refresh token was already used.');
+      }
+
+      if (stored.expiresAt.getTime() < Date.now()) {
+        throw new UnauthorizedError('REFRESH_TOKEN_EXPIRED', 'Refresh token has expired.');
+      }
+
+      const revoked = await repository.revokeToken(stored.id, null);
+
+      if (!revoked) {
+        await repository.revokeFamily(stored.familyId);
+        throw new UnauthorizedError('REFRESH_TOKEN_REUSED', 'Refresh token was already used.');
+      }
+
+      const user = await repository.findUserById(stored.userId);
+
+      if (!user) {
+        throw new UnauthorizedError('INVALID_REFRESH_TOKEN', 'Refresh token is invalid.');
+      }
+
+      const session = await issueSession(user, stored.familyId);
+      await repository.setReplacedBy(stored.id, session.storedTokenId);
+
+      return session;
+    },
+
+    async logout(token: string) {
+      const stored = await repository.findRefreshToken(hashToken(token));
+
+      if (stored && !stored.revokedAt) {
+        await repository.revokeToken(stored.id, null);
+      }
+    },
+
+    async me(userId: string): Promise<AuthenticatedUserView> {
+      const user = await repository.findUserById(userId);
+
+      if (!user) {
+        throw new NotFoundError('USER_NOT_FOUND', 'User not found.');
+      }
+
+      const { coachId, athleteId } = await repository.findProfiles(user.id);
+
+      return toUserView(user, coachId, athleteId);
+    },
+  };
+}
+
+function toUserView(
+  user: UserRecord,
+  coachId: string | null,
+  athleteId: string | null,
+): AuthenticatedUserView {
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrl,
+    coachId,
+    athleteId,
+    createdAt: user.createdAt,
+  };
+}
+
+function buildSlug(displayName: string): string {
+  const base = displayName
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 32);
+
+  return `${base || 'coach'}-${randomBytes(3).toString('hex')}`;
+}
+
+export type AuthService = ReturnType<typeof createAuthService>;

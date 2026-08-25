@@ -1,0 +1,144 @@
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { authenticate, requireCoach } from '../../shared/auth/guard.js';
+import { errorResponses } from '../../shared/http/openapi.js';
+import { createAthleteRepository } from './repository.js';
+import {
+  athleteListQuerySchema,
+  athleteParamsSchema,
+  athleteSchema,
+  createInviteBodySchema,
+  inviteParamsSchema,
+  inviteResponseSchema,
+  pendingInviteSchema,
+  updateAthleteBodySchema,
+} from './schema.js';
+import { createAthleteService } from './service.js';
+
+export const athletesRoutes: FastifyPluginAsyncZod = async (app) => {
+  const service = createAthleteService({ db: app.db, repository: createAthleteRepository() });
+
+  app.get(
+    '/athletes',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'listAthletes',
+        summary: "List the authenticated coach's athletes",
+        security: [{ bearerAuth: [] }],
+        querystring: athleteListQuerySchema,
+        response: { 200: z.array(athleteSchema), ...errorResponses(401, 403) },
+      },
+    },
+    async (request) => service.list(requireCoach(request), request.query.status),
+  );
+
+  app.get(
+    '/athletes/invites',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'listAthleteInvites',
+        summary: "List the authenticated coach's pending invites",
+        security: [{ bearerAuth: [] }],
+        response: { 200: z.array(pendingInviteSchema), ...errorResponses(401, 403) },
+      },
+    },
+    async (request) => service.listInvites(requireCoach(request)),
+  );
+
+  app.post(
+    '/athletes/invites',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'createAthleteInvite',
+        summary: 'Create an athlete invite',
+        security: [{ bearerAuth: [] }],
+        body: createInviteBodySchema,
+        response: { 201: inviteResponseSchema, ...errorResponses(401, 403, 409, 422) },
+      },
+    },
+    async (request, reply) => {
+      const invite = await service.createInvite(requireCoach(request), request.body);
+
+      return reply.status(201).send(invite);
+    },
+  );
+
+  app.delete(
+    '/athletes/invites/:id',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'revokeAthleteInvite',
+        summary: 'Revoke a pending athlete invite',
+        security: [{ bearerAuth: [] }],
+        params: inviteParamsSchema,
+        response: { 204: z.null(), ...errorResponses(401, 403, 404) },
+      },
+    },
+    async (request, reply) => {
+      await service.revokeInvite(requireCoach(request), request.params.id);
+
+      return reply.status(204).send(null);
+    },
+  );
+
+  app.get(
+    '/athletes/:id',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'getAthlete',
+        summary: 'Get one athlete of the authenticated coach',
+        security: [{ bearerAuth: [] }],
+        params: athleteParamsSchema,
+        response: { 200: athleteSchema, ...errorResponses(401, 403, 404) },
+      },
+    },
+    async (request) => service.get(requireCoach(request), request.params.id),
+  );
+
+  app.patch(
+    '/athletes/:id',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'updateAthlete',
+        summary: 'Update one athlete of the authenticated coach',
+        security: [{ bearerAuth: [] }],
+        params: athleteParamsSchema,
+        body: updateAthleteBodySchema,
+        response: { 200: athleteSchema, ...errorResponses(401, 403, 404, 422) },
+      },
+    },
+    async (request) => service.update(requireCoach(request), request.params.id, request.body),
+  );
+
+  app.delete(
+    '/athletes/:id',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'removeAthlete',
+        summary: 'Terminate the coaching relation with an athlete',
+        security: [{ bearerAuth: [] }],
+        params: athleteParamsSchema,
+        response: { 204: z.null(), ...errorResponses(401, 403, 404) },
+      },
+    },
+    async (request, reply) => {
+      await service.remove(requireCoach(request), request.params.id);
+
+      return reply.status(204).send(null);
+    },
+  );
+};

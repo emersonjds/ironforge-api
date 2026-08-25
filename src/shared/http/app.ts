@@ -1,0 +1,141 @@
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import jwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import Fastify, { type FastifyError } from 'fastify';
+import {
+  hasZodFastifySchemaValidationErrors,
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from 'fastify-type-provider-zod';
+import type { Env } from '../config/env.js';
+import type { Database } from '../db/client.js';
+import { registerModules } from '../../modules/index.js';
+import { AppError } from './errors.js';
+
+export type AppDeps = { env: Env; db: Database };
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    db: Database;
+    env: Env;
+  }
+}
+
+export async function buildApp({ env, db }: AppDeps) {
+  const app = Fastify({
+    logger:
+      env.NODE_ENV === 'test'
+        ? false
+        : {
+            level: env.LOG_LEVEL,
+            transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty' } : undefined,
+          },
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  app.decorate('db', db);
+  app.decorate('env', env);
+
+  await app.register(helmet);
+  await app.register(cors, { origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : false });
+  await app.register(rateLimit, {
+    max: env.NODE_ENV === 'test' ? Number.MAX_SAFE_INTEGER : 200,
+    timeWindow: '1 minute',
+  });
+  await app.register(jwt, { secret: env.JWT_SECRET, sign: { expiresIn: env.ACCESS_TOKEN_TTL } });
+
+  await app.register(swagger, {
+    openapi: {
+      openapi: '3.1.0',
+      info: {
+        title: 'IronForge API',
+        description: [
+          'Backend serving both IronForge clients: the coach web panel and the athlete mobile app.',
+          '',
+          'Get a token from `POST /auth/register` or `POST /auth/login`, then click **Authorize** and paste the token alone, without the `Bearer ` prefix.',
+          '',
+          'A resource that belongs to another tenant responds `404`, never `403` — this is a deliberate security decision, not a bug.',
+        ].join('\n'),
+        version: '0.1.0',
+      },
+      servers: [{ url: `http://localhost:${env.PORT}` }],
+      tags: [
+        { name: 'auth', description: 'Registration, login and token lifecycle. Shared by the coach panel and the athlete app.' },
+        { name: 'coaches', description: "The coach's own profile and public page. Coach panel only, except the public-by-slug lookup." },
+        { name: 'athletes', description: "A coach's roster and athlete invites. Coach panel only." },
+        { name: 'exercises', description: 'The exercise catalog, global and coach-owned. Shared by the coach panel and the athlete app.' },
+        { name: 'plan-templates', description: 'Reusable training plan templates authored by a coach. Coach panel only.' },
+        { name: 'assignments', description: 'Plan templates assigned to athletes as frozen snapshots. Shared: coaches manage them, athletes read their own.' },
+        { name: 'sessions', description: 'Training sessions, logged sets, and load history. Primarily the athlete app; coaches read their athletes\' data.' },
+        { name: 'videos', description: 'Exercise demo videos and uploads. Coach panel only.' },
+      ],
+      components: {
+        securitySchemes: {
+          bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+        },
+      },
+    },
+    transform: jsonSchemaTransform,
+  });
+
+  if (env.NODE_ENV !== 'production') {
+    await app.register(swaggerUi, {
+      routePrefix: '/docs',
+      uiConfig: {
+        persistAuthorization: true,
+        displayRequestDuration: true,
+        docExpansion: 'list',
+        filter: true,
+      },
+    });
+  }
+
+  app.setErrorHandler((error, request, reply) => {
+    if (hasZodFastifySchemaValidationErrors(error)) {
+      return reply.status(422).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Request payload is invalid.',
+          details: { issues: error.validation },
+        },
+      });
+    }
+
+    if (error instanceof AppError) {
+      return reply.status(error.statusCode).send({
+        error: { code: error.code, message: error.message, details: error.details ?? {} },
+      });
+    }
+
+    const fastifyError = error as FastifyError;
+
+    if (fastifyError.statusCode && fastifyError.statusCode < 500) {
+      return reply.status(fastifyError.statusCode).send({
+        error: {
+          code: fastifyError.code ?? 'REQUEST_ERROR',
+          message: fastifyError.message,
+          details: {},
+        },
+      });
+    }
+
+    request.log.error({ err: error }, 'unhandled error');
+
+    return reply.status(500).send({
+      error: { code: 'INTERNAL_ERROR', message: 'Unexpected server error.', details: {} },
+    });
+  });
+
+  app.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }));
+
+  await registerModules(app);
+
+  return app;
+}
