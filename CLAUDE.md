@@ -39,6 +39,9 @@ Mensagem começando com **`spp`** é ordem de orquestração Superpowers para a 
 
 `spp` sozinho retoma a orquestração ativa. **Subagente nunca herda o modelo da sessão:** `haiku` para tarefa mecânica, `sonnet` como padrão, `opus` só para raciocínio difícil (arquitetura, segurança, estratégia).
 
+### Gerenciador de pacotes
+**npm em todos os três repositórios.** Nada de pnpm ou bun: um só lockfile (`package-lock.json`), um só comando na cabeça, e nenhum problema de resolução que só aparece num deles. Dependência nova entra com `npm install`; no app Expo, sempre com `npx expo install`, que escolhe a versão compatível com o SDK.
+
 ### MCPs
 `context-mode` (economia de contexto), `context7` (documentação de biblioteca atualizada) e o plugin `superpowers`. Saída grande vai para `ctx_batch_execute`/`ctx_execute` — log bruto nunca entra no contexto.
 
