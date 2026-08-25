@@ -16,9 +16,9 @@ Regras do schema:
 - `days` de plano é `jsonb` tipado com `$type<PlanDay[]>()`, lido e escrito inteiro. Decisão tomada, não normalize.
 
 Migration:
-- Gere sempre com `pnpm db:generate` e **leia o SQL produzido** antes de aceitar. Drizzle às vezes propõe drop-and-recreate onde um `alter` bastaria.
+- Gere sempre com `npm run db:generate` e **leia o SQL produzido** antes de aceitar. Drizzle às vezes propõe drop-and-recreate onde um `alter` bastaria.
 - Migration que perde dado precisa de aviso explícito e passo de backfill.
-- Aplique com `pnpm db:migrate` e confirme rodando os testes de integração.
+- Aplique com `npm run db:migrate` e confirme rodando os testes de integração.
 
 Query:
 - Índice para todo filtro que aparece em rota de listagem. Se a query nova não bate em índice, diga qual criar.

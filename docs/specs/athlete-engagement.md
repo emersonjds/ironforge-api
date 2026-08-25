@@ -152,7 +152,7 @@ Sem `GET /engagement/summary` agregado no P0: o painel soma os status da própri
 
 **Erros** — formato central de `shared/http/errors.ts`. `ATHLETE_NOT_FOUND` (404) para aluno fora da carteira ou relação não-ativa; `403` só quando o papel do JWT não serve para a rota; `422 VALIDATION_ERROR` para janela inválida.
 
-**Contrato** — `pnpm openapi:generate` regenera `docs/openapi.json` no mesmo commit das rotas.
+**Contrato** — `npm run openapi:generate` regenera `docs/openapi.json` no mesmo commit das rotas.
 
 ## Verificação
 

@@ -72,8 +72,8 @@ O `coachId` vem **exclusivamente** do JWT verificado (`requireCoach`/`requireAth
 `specs/backend-foundation.md` (arquitetura e módulos P0) · `openapi.json` (contrato gerado, consumido por web e app) · ADRs 0001–0006 em [`../ironforge-web/docs/adr/`](../ironforge-web/docs/adr/) · modelo de domínio canônico em [`../ironforge/docs/07-data-model-v2.md`](../ironforge/docs/07-data-model-v2.md).
 
 ## Comandos
-`pnpm dev` · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm test:coverage`
-`docker compose up -d` (Postgres) · `pnpm db:generate` · `pnpm db:migrate` · `pnpm db:seed` · `pnpm openapi:generate`
+`npm run dev` · `npm run typecheck` · `npm run lint` · `npm run test` · `npm run test:coverage`
+`docker compose up -d` (Postgres) · `npm run db:generate` · `npm run db:migrate` · `npm run db:seed` · `npm run openapi:generate`
 
 Swagger UI em `http://localhost:3333/docs` fora de produção.
 

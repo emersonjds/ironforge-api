@@ -109,7 +109,7 @@ The contract is the deliverable, so `/docs` must be usable as a console, not jus
 - Every route declares its error responses, not only the success one. A shared `errorResponse` helper produces the `{ error: { code, message, details } }` shape for 400/401/403/404/409/422.
 - `bearerAuth` is declared and the **Authorize** button works, so an operator can register, paste the token and exercise every endpoint from the browser.
 - Every tag carries a description; every operation carries `operationId`, so generated SDKs get sane method names.
-- `pnpm openapi:generate` writes `docs/openapi.json` in the same commit as the routes.
+- `npm run openapi:generate` writes `docs/openapi.json` in the same commit as the routes.
 
 ## Decisions taken during implementation
 
