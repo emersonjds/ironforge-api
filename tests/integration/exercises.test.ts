@@ -1,0 +1,356 @@
+import { describe, expect, it } from 'vitest';
+import { exercises } from '../../src/shared/db/schema/index.js';
+import { bearer, createTestApp, registerAthlete, registerCoach } from '../helpers/app.js';
+
+const { app, db } = await createTestApp();
+
+async function seedGlobalExercise(overrides: Partial<typeof exercises.$inferInsert> = {}) {
+  const [row] = await db
+    .insert(exercises)
+    .values({
+      name: 'Barbell Bench Press',
+      primaryMuscle: 'chest',
+      equipment: 'barbell',
+      movementPattern: 'push_h',
+      ...overrides,
+    })
+    .returning();
+
+  return row!;
+}
+
+function createBody(overrides: Partial<Record<string, unknown>> = {}) {
+  return {
+    name: 'Coach Custom Curl',
+    primaryMuscle: 'biceps',
+    equipment: 'dumbbell',
+    movementPattern: 'isolation',
+    ...overrides,
+  };
+}
+
+describe('exercises', () => {
+  it('rejects an unauthenticated request', async () => {
+    const response = await app.inject({ method: 'GET', url: '/exercises' });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('creates a custom exercise owned by the authenticated coach, ignoring a spoofed ownerCoachId', async () => {
+    const coach = await registerCoach(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+      payload: createBody({ ownerCoachId: 'not-the-coach' }),
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().ownerCoachId).toBe(coach.user.coachId);
+  });
+
+  it('rejects creating a custom exercise without a coach profile', async () => {
+    const athlete = await registerAthlete(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(athlete.accessToken),
+      payload: createBody(),
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json().error.code).toBe('COACH_PROFILE_REQUIRED');
+  });
+
+  it('lists global exercises plus the coach own custom, never another coach custom', async () => {
+    const global = await seedGlobalExercise();
+    const coach = await registerCoach(app);
+    const otherCoach = await registerCoach(app, { email: 'other@ironforge.test', slug: 'other-coach' });
+
+    const own = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+      payload: createBody({ name: 'My Custom Curl' }),
+    });
+
+    await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(otherCoach.accessToken),
+      payload: createBody({ name: 'Their Custom Curl' }),
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    const names = body.items.map((item: { name: string }) => item.name);
+
+    expect(names).toContain(global.name);
+    expect(names).toContain('My Custom Curl');
+    expect(names).not.toContain('Their Custom Curl');
+    expect(body.total).toBe(names.length);
+    void own;
+  });
+
+  it('lets an authenticated athlete list only global exercises, never any coach custom', async () => {
+    const global = await seedGlobalExercise();
+    const coach = await registerCoach(app);
+    const athlete = await registerAthlete(app);
+
+    await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+      payload: createBody({ name: 'Coach Only Curl' }),
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/exercises',
+      headers: bearer(athlete.accessToken),
+    });
+
+    expect(response.statusCode).toBe(200);
+    const names = response.json().items.map((item: { name: string }) => item.name);
+    expect(names).toContain(global.name);
+    expect(names).not.toContain('Coach Only Curl');
+  });
+
+  it('returns 404 to an athlete for a coach custom exercise by id', async () => {
+    const coach = await registerCoach(app);
+    const athlete = await registerAthlete(app);
+    const created = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+      payload: createBody(),
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/exercises/${created.json().id}`,
+      headers: bearer(athlete.accessToken),
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error.code).toBe('EXERCISE_NOT_FOUND');
+  });
+
+  it('returns 404, not 403, for another coach custom exercise by id', async () => {
+    const coach = await registerCoach(app);
+    const otherCoach = await registerCoach(app, { email: 'other@ironforge.test', slug: 'other-coach' });
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(otherCoach.accessToken),
+      payload: createBody(),
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/exercises/${created.json().id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error.code).toBe('EXERCISE_NOT_FOUND');
+  });
+
+  it('returns a global exercise by id to any authenticated coach', async () => {
+    const global = await seedGlobalExercise();
+    const coach = await registerCoach(app);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/exercises/${global.id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().id).toBe(global.id);
+  });
+
+  it('forbids editing a global exercise', async () => {
+    const global = await seedGlobalExercise();
+    const coach = await registerCoach(app);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/exercises/${global.id}`,
+      headers: bearer(coach.accessToken),
+      payload: { name: 'Hacked Name' },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json().error.code).toBe('GLOBAL_EXERCISE_IMMUTABLE');
+  });
+
+  it('returns 404 when editing or deleting another coach custom exercise', async () => {
+    const coach = await registerCoach(app);
+    const otherCoach = await registerCoach(app, { email: 'other@ironforge.test', slug: 'other-coach' });
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(otherCoach.accessToken),
+      payload: createBody(),
+    });
+    const id = created.json().id;
+
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/exercises/${id}`,
+      headers: bearer(coach.accessToken),
+      payload: { name: 'Stolen Name' },
+    });
+    expect(patch.statusCode).toBe(404);
+    expect(patch.json().error.code).toBe('EXERCISE_NOT_FOUND');
+
+    const remove = await app.inject({
+      method: 'DELETE',
+      url: `/exercises/${id}`,
+      headers: bearer(coach.accessToken),
+    });
+    expect(remove.statusCode).toBe(404);
+    expect(remove.json().error.code).toBe('EXERCISE_NOT_FOUND');
+  });
+
+  it('updates and soft deletes the coach own custom exercise, removing it from listings', async () => {
+    const coach = await registerCoach(app);
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+      payload: createBody(),
+    });
+    const id = created.json().id;
+
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/exercises/${id}`,
+      headers: bearer(coach.accessToken),
+      payload: { name: 'Updated Curl' },
+    });
+    expect(patch.statusCode).toBe(200);
+    expect(patch.json().name).toBe('Updated Curl');
+
+    const remove = await app.inject({
+      method: 'DELETE',
+      url: `/exercises/${id}`,
+      headers: bearer(coach.accessToken),
+    });
+    expect(remove.statusCode).toBe(204);
+
+    const getAfterDelete = await app.inject({
+      method: 'GET',
+      url: `/exercises/${id}`,
+      headers: bearer(coach.accessToken),
+    });
+    expect(getAfterDelete.statusCode).toBe(404);
+
+    const list = await app.inject({
+      method: 'GET',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+    });
+    const names = list.json().items.map((item: { name: string }) => item.name);
+    expect(names).not.toContain('Updated Curl');
+  });
+
+  it('filters by muscle, equipment, movement pattern, difficulty and case-insensitive search', async () => {
+    const coach = await registerCoach(app);
+
+    await seedGlobalExercise({
+      name: 'Barbell Back Squat',
+      primaryMuscle: 'quads',
+      equipment: 'barbell',
+      movementPattern: 'squat',
+      difficultyLevel: 'advanced',
+    });
+    await seedGlobalExercise({
+      name: 'Dumbbell Lateral Raise',
+      primaryMuscle: 'shoulders_side',
+      equipment: 'dumbbell',
+      movementPattern: 'isolation',
+      difficultyLevel: 'beginner',
+    });
+
+    const byMuscle = await app.inject({
+      method: 'GET',
+      url: '/exercises?primaryMuscle=quads',
+      headers: bearer(coach.accessToken),
+    });
+    expect(byMuscle.json().items.map((item: { name: string }) => item.name)).toEqual([
+      'Barbell Back Squat',
+    ]);
+
+    const byEquipment = await app.inject({
+      method: 'GET',
+      url: '/exercises?equipment=dumbbell',
+      headers: bearer(coach.accessToken),
+    });
+    expect(byEquipment.json().items.map((item: { name: string }) => item.name)).toEqual([
+      'Dumbbell Lateral Raise',
+    ]);
+
+    const byPattern = await app.inject({
+      method: 'GET',
+      url: '/exercises?movementPattern=squat',
+      headers: bearer(coach.accessToken),
+    });
+    expect(byPattern.json().items.map((item: { name: string }) => item.name)).toEqual([
+      'Barbell Back Squat',
+    ]);
+
+    const byDifficulty = await app.inject({
+      method: 'GET',
+      url: '/exercises?difficultyLevel=beginner',
+      headers: bearer(coach.accessToken),
+    });
+    expect(byDifficulty.json().items.map((item: { name: string }) => item.name)).toEqual([
+      'Dumbbell Lateral Raise',
+    ]);
+
+    const bySearch = await app.inject({
+      method: 'GET',
+      url: '/exercises?search=barbell back',
+      headers: bearer(coach.accessToken),
+    });
+    expect(bySearch.json().items.map((item: { name: string }) => item.name)).toEqual([
+      'Barbell Back Squat',
+    ]);
+  });
+
+  it('paginates with limit and offset', async () => {
+    const coach = await registerCoach(app);
+
+    for (let i = 0; i < 5; i += 1) {
+      await seedGlobalExercise({ name: `Pagination Exercise ${i}`, primaryMuscle: 'core' });
+    }
+
+    const firstPage = await app.inject({
+      method: 'GET',
+      url: '/exercises?limit=2&offset=0',
+      headers: bearer(coach.accessToken),
+    });
+    expect(firstPage.json().items).toHaveLength(2);
+    expect(firstPage.json().total).toBe(5);
+
+    const secondPage = await app.inject({
+      method: 'GET',
+      url: '/exercises?limit=2&offset=2',
+      headers: bearer(coach.accessToken),
+    });
+    expect(secondPage.json().items).toHaveLength(2);
+  });
+});

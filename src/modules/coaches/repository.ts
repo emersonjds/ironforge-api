@@ -1,0 +1,91 @@
+import { and, eq, ne, sql } from 'drizzle-orm';
+import type { Database } from '../../shared/db/client.js';
+import { coachAthleteRelations, coachProfiles, users } from '../../shared/db/schema/index.js';
+import type { Transaction } from '../../shared/tenancy/with-tenant.js';
+
+type Db = Database | Transaction;
+
+type CoachProfilePatch = Partial<
+  Pick<typeof coachProfiles.$inferInsert, 'bio' | 'cref' | 'specialties' | 'maxAthletes' | 'slug'>
+> & { displayName?: string };
+
+export function createCoachRepository(db: Database) {
+  return {
+    async findById(tx: Db, coachId: string) {
+      const [row] = await tx
+        .select({
+          id: users.id,
+          email: users.email,
+          displayName: users.displayName,
+          avatarUrl: users.avatarUrl,
+          slug: coachProfiles.slug,
+          bio: coachProfiles.bio,
+          cref: coachProfiles.cref,
+          specialties: coachProfiles.specialties,
+          maxAthletes: coachProfiles.maxAthletes,
+          createdAt: users.createdAt,
+        })
+        .from(coachProfiles)
+        .innerJoin(users, eq(users.id, coachProfiles.userId))
+        .where(eq(coachProfiles.userId, coachId))
+        .limit(1);
+
+      return row;
+    },
+
+    async isSlugTaken(tx: Db, slug: string, excludeCoachId: string) {
+      const [row] = await tx
+        .select({ userId: coachProfiles.userId })
+        .from(coachProfiles)
+        .where(and(eq(coachProfiles.slug, slug), ne(coachProfiles.userId, excludeCoachId)))
+        .limit(1);
+
+      return Boolean(row);
+    },
+
+    async countActiveAthletes(tx: Db, coachId: string) {
+      const [row] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(coachAthleteRelations)
+        .where(
+          and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.status, 'active')),
+        );
+
+      return row?.count ?? 0;
+    },
+
+    async update(tx: Db, coachId: string, patch: CoachProfilePatch) {
+      const { displayName, ...profilePatch } = patch;
+
+      if (displayName !== undefined) {
+        await tx.update(users).set({ displayName, updatedAt: new Date() }).where(eq(users.id, coachId));
+      }
+
+      if (Object.keys(profilePatch).length > 0) {
+        await tx
+          .update(coachProfiles)
+          .set({ ...profilePatch, updatedAt: new Date() })
+          .where(eq(coachProfiles.userId, coachId));
+      }
+    },
+
+    async findBySlug(slug: string) {
+      const [row] = await db
+        .select({
+          displayName: users.displayName,
+          avatarUrl: users.avatarUrl,
+          bio: coachProfiles.bio,
+          cref: coachProfiles.cref,
+          specialties: coachProfiles.specialties,
+        })
+        .from(coachProfiles)
+        .innerJoin(users, eq(users.id, coachProfiles.userId))
+        .where(eq(coachProfiles.slug, slug))
+        .limit(1);
+
+      return row;
+    },
+  };
+}
+
+export type CoachRepository = ReturnType<typeof createCoachRepository>;
