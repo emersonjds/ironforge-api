@@ -69,7 +69,7 @@ export async function buildApp({ env, db }: AppDeps) {
       tags: [
         { name: 'auth', description: 'Registration, login and token lifecycle. Shared by the coach panel and the athlete app.' },
         { name: 'coaches', description: "The coach's own profile and public page. Coach panel only, except the public-by-slug lookup." },
-        { name: 'athletes', description: "A coach's roster and athlete invites. Coach panel only." },
+        { name: 'athletes', description: "A coach's roster and athlete invites, plus the athlete's own coach payment details." },
         { name: 'exercises', description: 'The exercise catalog, global and coach-owned. Shared by the coach panel and the athlete app.' },
         { name: 'plan-templates', description: 'Reusable training plan templates authored by a coach. Coach panel only.' },
         { name: 'assignments', description: 'Plan templates assigned to athletes as frozen snapshots. Shared: coaches manage them, athletes read their own.' },

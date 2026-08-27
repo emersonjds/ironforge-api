@@ -89,4 +89,198 @@ describe('coaches', () => {
 
     expect(response.statusCode).toBe(404);
   });
+
+  describe('pix payment key', () => {
+    const validKeys: Array<{ pixKeyType: string; pixKey: string; expectedPixKey: string }> = [
+      { pixKeyType: 'cpf', pixKey: '111.444.777-35', expectedPixKey: '11144477735' },
+      { pixKeyType: 'cnpj', pixKey: '11.222.333/0001-81', expectedPixKey: '11222333000181' },
+      { pixKeyType: 'email', pixKey: 'Coach.Pix@IronForge.Test', expectedPixKey: 'coach.pix@ironforge.test' },
+      { pixKeyType: 'phone', pixKey: '+5511987654321', expectedPixKey: '+5511987654321' },
+      {
+        pixKeyType: 'random',
+        pixKey: 'A1B2C3D4-E5F6-4A5B-8C7D-1234567890AB',
+        expectedPixKey: 'a1b2c3d4-e5f6-4a5b-8c7d-1234567890ab',
+      },
+    ];
+
+    for (const { pixKeyType, pixKey, expectedPixKey } of validKeys) {
+      it(`saves and reads back a valid ${pixKeyType} pix key`, async () => {
+        const session = await registerCoach(app);
+
+        const patch = await app.inject({
+          method: 'PATCH',
+          url: '/coaches/me',
+          headers: bearer(session.accessToken),
+          payload: { pixKey, pixKeyType, monthlyPriceCents: 25000, paymentNotes: 'Pix até dia 5' },
+        });
+
+        expect(patch.statusCode).toBe(200);
+        expect(patch.json()).toMatchObject({
+          pixKey: expectedPixKey,
+          pixKeyType,
+          monthlyPriceCents: 25000,
+          paymentNotes: 'Pix até dia 5',
+        });
+
+        const get = await app.inject({
+          method: 'GET',
+          url: '/coaches/me',
+          headers: bearer(session.accessToken),
+        });
+
+        expect(get.json()).toMatchObject({ pixKey: expectedPixKey, pixKeyType });
+      });
+    }
+
+    it('rejects a cpf with a wrong check digit', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: '111.444.777-36', pixKeyType: 'cpf' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects a cpf with all repeated digits', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: '111.111.111-11', pixKeyType: 'cpf' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects a cpf with the wrong number of digits', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: '1114447773', pixKeyType: 'cpf' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects a cnpj with all repeated digits', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: '11.111.111/1111-11', pixKeyType: 'cnpj' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects a cnpj with a wrong check digit', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: '11.222.333/0001-82', pixKeyType: 'cnpj' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects a malformed email pix key', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: 'not-an-email', pixKeyType: 'email' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects a phone pix key without the +55 country code', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: '11987654321', pixKeyType: 'phone' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects an invalid uuid for a random pix key', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: 'not-a-uuid', pixKeyType: 'random' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects a pix key sent without its type', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: 'coach@ironforge.test' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects a pix key type sent without a key', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKeyType: 'email' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('accepts clearing both the pix key and type together', async () => {
+      const session = await registerCoach(app);
+
+      await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: 'coach@ironforge.test', pixKeyType: 'email' },
+      });
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: null, pixKeyType: null },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ pixKey: null, pixKeyType: null });
+    });
+  });
 });

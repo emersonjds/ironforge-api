@@ -43,6 +43,13 @@
       "when": 1787622980010,
       "tag": "0005_exercise_instructions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1787851420746,
+      "tag": "0006_familiar_zombie",
+      "breakpoints": true
     }
   ]
 }
