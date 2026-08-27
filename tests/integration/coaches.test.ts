@@ -145,6 +145,58 @@ describe('coaches', () => {
       expect(response.statusCode).toBe(422);
     });
 
+    it('rejects a cpf with all repeated digits', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: '111.111.111-11', pixKeyType: 'cpf' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects a cpf with the wrong number of digits', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: '1114447773', pixKeyType: 'cpf' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects a cnpj with all repeated digits', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: '11.111.111/1111-11', pixKeyType: 'cnpj' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('rejects a cnpj with a wrong check digit', async () => {
+      const session = await registerCoach(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(session.accessToken),
+        payload: { pixKey: '11.222.333/0001-82', pixKeyType: 'cnpj' },
+      });
+
+      expect(response.statusCode).toBe(422);
+    });
+
     it('rejects a malformed email pix key', async () => {
       const session = await registerCoach(app);
 
