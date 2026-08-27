@@ -1,12 +1,13 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { authenticate, requireCoach } from '../../shared/auth/guard.js';
+import { authenticate, requireAthlete, requireCoach } from '../../shared/auth/guard.js';
 import { errorResponses } from '../../shared/http/openapi.js';
 import { createAthleteRepository } from './repository.js';
 import {
   athleteListQuerySchema,
   athleteParamsSchema,
   athleteSchema,
+  coachPaymentSchema,
   createInviteBodySchema,
   inviteParamsSchema,
   inviteResponseSchema,
@@ -87,6 +88,21 @@ export const athletesRoutes: FastifyPluginAsyncZod = async (app) => {
 
       return reply.status(204).send(null);
     },
+  );
+
+  app.get(
+    '/athletes/me/coach-payment',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'getCoachPayment',
+        summary: "Get the authenticated athlete's coach payment details (manual Pix)",
+        security: [{ bearerAuth: [] }],
+        response: { 200: coachPaymentSchema, ...errorResponses(401, 403, 404) },
+      },
+    },
+    async (request) => service.getCoachPayment(requireAthlete(request)),
   );
 
   app.get(
