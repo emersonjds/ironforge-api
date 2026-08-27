@@ -57,6 +57,20 @@
       "when": 1787869361380,
       "tag": "0007_typical_red_skull",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1787869945390,
+      "tag": "0008_light_rictor",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1787869952221,
+      "tag": "0009_body_measurements_rls",
+      "breakpoints": true
     }
   ]
 }
