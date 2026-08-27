@@ -50,6 +50,13 @@
       "when": 1787851420746,
       "tag": "0006_familiar_zombie",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1787869361380,
+      "tag": "0007_typical_red_skull",
+      "breakpoints": true
     }
   ]
 }
