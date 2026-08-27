@@ -59,7 +59,7 @@ const PIX_VALIDATORS: Record<
     const trimmed = raw.trim();
     const valid = /^\+55\d{10,11}$/.test(trimmed);
 
-    return { valid, normalized: valid ? trimmed.slice(1) : trimmed };
+    return { valid, normalized: trimmed };
   },
   random: (raw) => {
     const normalized = raw.trim().toLowerCase();

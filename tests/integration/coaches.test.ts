@@ -95,7 +95,7 @@ describe('coaches', () => {
       { pixKeyType: 'cpf', pixKey: '111.444.777-35', expectedPixKey: '11144477735' },
       { pixKeyType: 'cnpj', pixKey: '11.222.333/0001-81', expectedPixKey: '11222333000181' },
       { pixKeyType: 'email', pixKey: 'Coach.Pix@IronForge.Test', expectedPixKey: 'coach.pix@ironforge.test' },
-      { pixKeyType: 'phone', pixKey: '+5511987654321', expectedPixKey: '5511987654321' },
+      { pixKeyType: 'phone', pixKey: '+5511987654321', expectedPixKey: '+5511987654321' },
       {
         pixKeyType: 'random',
         pixKey: 'A1B2C3D4-E5F6-4A5B-8C7D-1234567890AB',
