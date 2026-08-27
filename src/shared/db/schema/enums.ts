@@ -9,6 +9,8 @@ import {
   MUSCLES,
   MUSCLE_EMPHASES,
   PERFORMER_GENDERS,
+  PHOTO_ANGLES,
+  PHOTO_UPLOAD_STATUSES,
   PIX_KEY_TYPES,
   RELATION_STATUSES,
   SET_TYPES,
@@ -36,3 +38,5 @@ export const performerGenderEnum = pgEnum('performer_gender', PERFORMER_GENDERS)
 export const videoSourceEnum = pgEnum('video_source', VIDEO_SOURCES);
 export const videoStatusEnum = pgEnum('video_status', VIDEO_STATUSES);
 export const pixKeyTypeEnum = pgEnum('pix_key_type', PIX_KEY_TYPES);
+export const photoAngleEnum = pgEnum('photo_angle', PHOTO_ANGLES);
+export const photoUploadStatusEnum = pgEnum('photo_upload_status', PHOTO_UPLOAD_STATUSES);
