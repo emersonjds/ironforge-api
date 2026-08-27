@@ -4,7 +4,7 @@ import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import Fastify, { type FastifyError } from 'fastify';
+import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
   jsonSchemaTransform,
@@ -26,16 +26,37 @@ declare module 'fastify' {
   }
 }
 
+/**
+ * Driver errors carry `.query` and `.parameters`, and pino's default `err`
+ * serializer copies every own property — which puts pix keys, password hashes
+ * and body weights straight into the log sink.
+ */
+export function serializeError(error: Error) {
+  const err = error as FastifyError;
+
+  return {
+    type: err.name,
+    message: err.message,
+    code: err.code ?? '',
+    statusCode: err.statusCode ?? 0,
+    stack: err.stack ?? '',
+  };
+}
+
 export async function buildApp({ env, db }: AppDeps) {
-  const app = Fastify({
+  const options: FastifyServerOptions = {
+    trustProxy: env.TRUSTED_PROXIES === '' ? false : env.TRUSTED_PROXIES,
     logger:
       env.NODE_ENV === 'test'
         ? false
         : {
             level: env.LOG_LEVEL,
+            serializers: { err: serializeError },
             transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty' } : undefined,
           },
-  }).withTypeProvider<ZodTypeProvider>();
+  };
+
+  const app = Fastify(options).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
