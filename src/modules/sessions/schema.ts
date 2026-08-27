@@ -123,9 +123,10 @@ export const listSessionsQuerySchema = z.object({
 });
 
 export const loadHistoryQuerySchema = z.object({
-  exerciseId: z.uuid(),
+  exerciseId: z.uuid().optional(),
   athleteId: z.uuid().optional(),
-  limit: z.coerce.number().int().positive().max(100).default(20),
+  limit: z.coerce.number().int().positive().max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
 });
 
 export const personalRecordsQuerySchema = z.object({
@@ -133,11 +134,27 @@ export const personalRecordsQuerySchema = z.object({
   exerciseId: z.uuid().optional(),
 });
 
+export const loadHistorySummaryQuerySchema = z.object({
+  athleteId: z.uuid().optional(),
+  weeks: z.coerce.number().int().positive().max(52).default(12),
+});
+
+export const loadHistoryWeekSchema = z.object({
+  weekStart: z.date(),
+  totalVolume: z.number(),
+  maxWeight: z.number(),
+});
+
+export const loadHistorySummarySchema = z.object({
+  weeks: z.array(loadHistoryWeekSchema),
+});
+
 export type SessionView = z.infer<typeof sessionSchema>;
 export type SetLogView = z.infer<typeof setLogSchema>;
 export type SessionDetailView = z.infer<typeof sessionDetailSchema>;
 export type LoadHistoryEntryView = z.infer<typeof loadHistoryEntrySchema>;
 export type PersonalRecordView = z.infer<typeof personalRecordSchema>;
+export type LoadHistorySummaryView = z.infer<typeof loadHistorySummarySchema>;
 export type StartSessionBody = z.infer<typeof startSessionBodySchema>;
 export type UpdateSessionBody = z.infer<typeof updateSessionBodySchema>;
 export type LogSetBody = z.infer<typeof logSetBodySchema>;
@@ -145,3 +162,4 @@ export type UpdateSetBody = z.infer<typeof updateSetBodySchema>;
 export type ListSessionsQuery = z.infer<typeof listSessionsQuerySchema>;
 export type LoadHistoryQuery = z.infer<typeof loadHistoryQuerySchema>;
 export type PersonalRecordsQuery = z.infer<typeof personalRecordsQuerySchema>;
+export type LoadHistorySummaryQuery = z.infer<typeof loadHistorySummaryQuerySchema>;
