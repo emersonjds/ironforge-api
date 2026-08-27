@@ -35,12 +35,13 @@ cp .env.example .env
 docker compose up -d          # Postgres 16 em :5432 e MinIO em :9000
 npm run db:migrate               # aplica as migrations
 npm run db:seed                  # popula o catálogo global de exercícios
-npm run db:seed:videos           # vincula os vídeos de demonstração aos exercícios
-npm run db:seed:demo             # cria a conta de demonstração (personal, aluno e ficha)
+npm run db:seed:demo             # cria o personal, o roster de alunos, as fichas e o histórico de demonstração
 npm run dev                      # API em http://localhost:3333
 ```
 
 Swagger UI: **http://localhost:3333/docs** · Health check: `GET /health`
+
+`npm run db:seed:demo` é o único comando de demonstração: cria um personal com perfil completo, sete alunos com objetivos e níveis variados (incluindo um suspenso e um sem ficha), um convite pendente, três fichas reais (ABCD, full body e upper/lower) com semanas configuradas, 6 a 8 semanas de histórico de treino para os alunos ativos e vincula os vídeos de demonstração do YouTube aos exercícios usados. É idempotente — rodar de novo atualiza os dados sem duplicar. Ele falha com uma mensagem clara se `npm run db:seed` ainda não rodou, e se recusa a rodar com `NODE_ENV=production` a menos que `SEED_DEMO_ALLOW_PRODUCTION=true` esteja setado. A senha de todas as contas de demonstração vem de `SEED_DEMO_PASSWORD` (`.env.example` traz um default de desenvolvimento) e é impressa no terminal ao final, junto com a URL do painel (`SEED_DEMO_PANEL_URL`).
 
 Para rodar os testes é preciso um banco separado, criado uma única vez:
 
@@ -62,7 +63,7 @@ npm run test
 | `npm run db:migrate` | Aplica as migrations |
 | `npm run db:seed` | Popula o catálogo global de exercícios |
 | `npm run db:seed:videos` | Vincula os vídeos de demonstração ao catálogo |
-| `npm run db:seed:demo` | Cria a conta de demonstração com personal, aluno e ficha atribuída |
+| `npm run db:seed:demo` | Cria o roster de demonstração completo (personal, alunos, fichas, histórico, vídeos) |
 | `npm run check:storage` | Testa upload e download assinados contra o storage |
 | `npm run db:studio` | Drizzle Studio |
 | `npm run openapi:generate` | Regenera `docs/openapi.json` |
