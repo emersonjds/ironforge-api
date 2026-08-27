@@ -475,16 +475,20 @@ async function resolveExerciseIds(): Promise<Map<string, string>> {
 }
 
 async function upsertUser(email: string, displayName: string) {
+  const passwordHash = await hashPassword(PASSWORD);
   const [existing] = await db.select().from(users).where(eq(users.email, email)).limit(1);
 
   if (existing) {
-    return existing;
+    const [updated] = await db
+      .update(users)
+      .set({ displayName, passwordHash, updatedAt: new Date() })
+      .where(eq(users.id, existing.id))
+      .returning();
+
+    return updated!;
   }
 
-  const [created] = await db
-    .insert(users)
-    .values({ email, displayName, passwordHash: await hashPassword(PASSWORD) })
-    .returning();
+  const [created] = await db.insert(users).values({ email, displayName, passwordHash }).returning();
 
   return created!;
 }
