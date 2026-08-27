@@ -1,10 +1,12 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
-import { bodyMeasurements, coachAthleteRelations } from '../../shared/db/schema/index.js';
+import { bodyMeasurements, coachAthleteRelations, progressPhotos } from '../../shared/db/schema/index.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 import type { CreateMeasurementBody, UpdateMeasurementBody } from './schema.js';
 
 export type MeasurementRecord = typeof bodyMeasurements.$inferSelect;
+export type PhotoRecord = typeof progressPhotos.$inferSelect;
+export type NewPhoto = typeof progressPhotos.$inferInsert;
 
 type Queryable = Database | Transaction;
 
@@ -73,6 +75,28 @@ export function createMeasurementsRepository(db: Database) {
         .update(bodyMeasurements)
         .set({ deletedAt: new Date(), updatedAt: new Date() })
         .where(eq(bodyMeasurements.id, id));
+    },
+
+    async insertPhoto(exec: Queryable, values: NewPhoto) {
+      const [row] = await exec.insert(progressPhotos).values(values).returning();
+
+      return row!;
+    },
+
+    async findPhotoById(exec: Queryable, id: string) {
+      const [row] = await exec.select().from(progressPhotos).where(eq(progressPhotos.id, id)).limit(1);
+
+      return row;
+    },
+
+    async updatePhoto(exec: Queryable, id: string, values: Partial<NewPhoto>) {
+      const [row] = await exec
+        .update(progressPhotos)
+        .set({ ...values, updatedAt: new Date() })
+        .where(eq(progressPhotos.id, id))
+        .returning();
+
+      return row!;
     },
   };
 }
