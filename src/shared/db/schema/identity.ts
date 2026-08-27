@@ -136,6 +136,32 @@ export const refreshTokens = pgTable(
   ],
 );
 
+/**
+ * Append-only. A stolen coach account can redirect every athlete's money by
+ * changing one string; without a trail nobody can say when it happened or how
+ * much was lost. Never updated, never deleted — only inserted and read.
+ */
+export const coachPaymentAudit = pgTable(
+  'coach_payment_audit',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    coachId: uuid('coach_id')
+      .notNull()
+      .references(() => coachProfiles.userId, { onDelete: 'restrict' }),
+    changedBy: uuid('changed_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    previousPixKey: text('previous_pix_key'),
+    previousPixKeyType: pixKeyTypeEnum('previous_pix_key_type'),
+    previousMonthlyPriceCents: integer('previous_monthly_price_cents'),
+    newPixKey: text('new_pix_key'),
+    newPixKeyType: pixKeyTypeEnum('new_pix_key_type'),
+    newMonthlyPriceCents: integer('new_monthly_price_cents'),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('coach_payment_audit_coach_idx').on(table.coachId, table.changedAt)],
+);
+
 export const usersRelations = relations(users, ({ one }) => ({
   coachProfile: one(coachProfiles, { fields: [users.id], references: [coachProfiles.userId] }),
   athleteProfile: one(athleteProfiles, { fields: [users.id], references: [athleteProfiles.userId] }),
