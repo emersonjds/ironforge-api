@@ -244,19 +244,42 @@ export function createSessionsRepository(db: Database) {
       });
     },
 
-    findLoadHistory(exec: Queryable, athleteId: string, exerciseId: string, limit: number) {
+    findLoadHistory(
+      exec: Queryable,
+      athleteId: string,
+      exerciseId: string | undefined,
+      limit: number,
+      offset: number,
+    ) {
+      const conditions = [eq(loadHistoryEntries.athleteId, athleteId), isNull(loadHistoryEntries.invalidatedAt)];
+
+      if (exerciseId) {
+        conditions.push(eq(loadHistoryEntries.exerciseId, exerciseId));
+      }
+
       return exec
         .select()
         .from(loadHistoryEntries)
-        .where(
-          and(
-            eq(loadHistoryEntries.athleteId, athleteId),
-            eq(loadHistoryEntries.exerciseId, exerciseId),
-            isNull(loadHistoryEntries.invalidatedAt),
-          ),
-        )
+        .where(and(...conditions))
         .orderBy(desc(loadHistoryEntries.performedAt))
-        .limit(limit);
+        .limit(limit)
+        .offset(offset);
+    },
+
+    findWeeklySummary(exec: Queryable, athleteId: string, weeks: number) {
+      const weekStart = sql<string>`date_trunc('week', ${loadHistoryEntries.performedAt})`;
+
+      return exec
+        .select({
+          weekStart: weekStart.mapWith((value: string) => new Date(value)).as('week_start'),
+          totalVolume: sql<number>`sum(${loadHistoryEntries.weight} * ${loadHistoryEntries.reps})`.mapWith(Number),
+          maxWeight: sql<number>`max(${loadHistoryEntries.weight})`.mapWith(Number),
+        })
+        .from(loadHistoryEntries)
+        .where(and(eq(loadHistoryEntries.athleteId, athleteId), isNull(loadHistoryEntries.invalidatedAt)))
+        .groupBy(weekStart)
+        .orderBy(desc(weekStart))
+        .limit(weeks);
     },
 
     findPersonalRecords(exec: Queryable, athleteId: string, exerciseId?: string) {
