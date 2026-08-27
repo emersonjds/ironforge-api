@@ -7,7 +7,7 @@
 > Bloco idêntico nos três repositórios (`ironforge-api`, `ironforge-web`, `ironforge`). Mudou aqui, muda nos três no mesmo dia.
 
 ### Commits
-Micro commits, um por contexto, **Conventional Commits** em inglês (`feat(auth): add refresh token rotation`). Git flow: `master` (estável) ← `develop` (integração) ← `feature/…` · `fix/…` · `docs/…`; feature sai de `develop` e volta pra ela com merge `--no-ff`.
+Micro commits, um por contexto, **Conventional Commits** em inglês (`feat(auth): add refresh token rotation`). Git flow: `master` (estável) ← `developer` (integração) ← `feature/…` · `fix/…` · `docs/…`; feature sai de `developer` e volta pra ela com merge `--no-ff`.
 
 **Autoria é exclusivamente do Emerson** (`Emerson Silva <emerson_jdss@hotmail.com>`). **Zero lastro de LLM:** nenhum `Co-Authored-By`, nenhum 🤖, nenhuma menção a Claude/Anthropic/IA em mensagem, corpo, PR ou comentário. Rodar `typecheck` + `lint` + `test` antes de cada commit. Commitar e pushar **só quando pedido**.
 
@@ -21,6 +21,7 @@ Micro commits, um por contexto, **Conventional Commits** em inglês (`feat(auth)
 
 ### Testes
 Toda entrega vem com teste. Não existe "teste depois".
+**Cobertura mínima de 90% em todas as quatro métricas** — statements, branches, functions e lines. Não é meta, é regra: o limiar fica configurado no runner de teste, então a suíte **falha** abaixo disso e o PR não passa. `branches` é a métrica que mais escapa e a que mais importa — é onde estão os caminhos de erro.
 - **Backend:** testes de **integração** contra banco real, exercitando o fluxo ponta a ponta (rota → validação → auth → transação → SQL). Unitário só para lógica pura e ramificada.
 - **Front e mobile:** unitário (Vitest / Jest) + **integração com MSW** para tudo que fala com a API + **e2e com Playwright** quando o fluxo é crítico.
 
