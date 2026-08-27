@@ -43,6 +43,13 @@
       "when": 1787622980010,
       "tag": "0005_exercise_instructions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1787850132352,
+      "tag": "0006_ambitious_living_tribunal",
+      "breakpoints": true
     }
   ]
 }

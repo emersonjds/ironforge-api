@@ -9,6 +9,7 @@ import {
   MUSCLES,
   MUSCLE_EMPHASES,
   PERFORMER_GENDERS,
+  PIX_KEY_TYPES,
   RELATION_STATUSES,
   SET_TYPES,
   UNIT_SYSTEMS,
@@ -34,3 +35,4 @@ export const invalidationReasonEnum = pgEnum('invalidation_reason', INVALIDATION
 export const performerGenderEnum = pgEnum('performer_gender', PERFORMER_GENDERS);
 export const videoSourceEnum = pgEnum('video_source', VIDEO_SOURCES);
 export const videoStatusEnum = pgEnum('video_status', VIDEO_STATUSES);
+export const pixKeyTypeEnum = pgEnum('pix_key_type', PIX_KEY_TYPES);
