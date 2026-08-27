@@ -6,7 +6,18 @@ import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 type Db = Database | Transaction;
 
 type CoachProfilePatch = Partial<
-  Pick<typeof coachProfiles.$inferInsert, 'bio' | 'cref' | 'specialties' | 'maxAthletes' | 'slug'>
+  Pick<
+    typeof coachProfiles.$inferInsert,
+    | 'bio'
+    | 'cref'
+    | 'specialties'
+    | 'maxAthletes'
+    | 'slug'
+    | 'pixKey'
+    | 'pixKeyType'
+    | 'monthlyPriceCents'
+    | 'paymentNotes'
+  >
 > & { displayName?: string };
 
 export function createCoachRepository(db: Database) {
@@ -23,6 +34,10 @@ export function createCoachRepository(db: Database) {
           cref: coachProfiles.cref,
           specialties: coachProfiles.specialties,
           maxAthletes: coachProfiles.maxAthletes,
+          pixKey: coachProfiles.pixKey,
+          pixKeyType: coachProfiles.pixKeyType,
+          monthlyPriceCents: coachProfiles.monthlyPriceCents,
+          paymentNotes: coachProfiles.paymentNotes,
           createdAt: users.createdAt,
         })
         .from(coachProfiles)

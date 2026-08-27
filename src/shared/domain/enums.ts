@@ -58,6 +58,7 @@ export const INVALIDATION_REASONS = [
 export const PERFORMER_GENDERS = ['male', 'female', 'all'] as const;
 export const VIDEO_SOURCES = ['upload', 'youtube'] as const;
 export const VIDEO_STATUSES = ['pending', 'processing', 'ready', 'error'] as const;
+export const PIX_KEY_TYPES = ['cpf', 'cnpj', 'email', 'phone', 'random'] as const;
 
 export const muscleSchema = z.enum(MUSCLES);
 export const equipmentSchema = z.enum(EQUIPMENT);
@@ -75,3 +76,4 @@ export const invalidationReasonSchema = z.enum(INVALIDATION_REASONS);
 export const performerGenderSchema = z.enum(PERFORMER_GENDERS);
 export const videoSourceSchema = z.enum(VIDEO_SOURCES);
 export const videoStatusSchema = z.enum(VIDEO_STATUSES);
+export const pixKeyTypeSchema = z.enum(PIX_KEY_TYPES);

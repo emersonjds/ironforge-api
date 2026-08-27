@@ -14,6 +14,7 @@ import {
   experienceEnum,
   goalEnum,
   muscleEnum,
+  pixKeyTypeEnum,
   relationStatusEnum,
   unitSystemEnum,
   videoPerformerPrefEnum,
@@ -44,6 +45,10 @@ export const coachProfiles = pgTable(
     cref: text('cref'),
     specialties: muscleEnum('specialties').array().notNull().default(sql`'{}'`),
     maxAthletes: integer('max_athletes'),
+    pixKey: text('pix_key'),
+    pixKeyType: pixKeyTypeEnum('pix_key_type'),
+    monthlyPriceCents: integer('monthly_price_cents'),
+    paymentNotes: text('payment_notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -87,6 +92,7 @@ export const coachAthleteRelations = pgTable(
   (table) => [
     uniqueIndex('coach_athlete_relations_pair_unique').on(table.coachId, table.athleteId),
     index('coach_athlete_relations_coach_idx').on(table.coachId),
+    index('coach_athlete_relations_athlete_idx').on(table.athleteId),
   ],
 );
 
