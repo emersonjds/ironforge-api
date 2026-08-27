@@ -1,0 +1,1 @@
+CREATE INDEX "load_history_athlete_performed_idx" ON "load_history_entries" USING btree ("athlete_id","performed_at");
