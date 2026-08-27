@@ -81,6 +81,16 @@ export function createAthleteService(deps: { db: Database; repository: AthleteRe
       });
     },
 
+    async getCoachPayment(athleteId: string) {
+      const payment = await repository.findActiveCoachPayment(db, athleteId);
+
+      if (!payment) {
+        throw new NotFoundError('COACH_NOT_FOUND', 'No active coach found for this athlete.');
+      }
+
+      return payment;
+    },
+
     listInvites(coachId: string) {
       return withTenant(db, coachId, (tx) => repository.listPendingInvites(tx, coachId));
     },
