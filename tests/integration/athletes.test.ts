@@ -301,6 +301,57 @@ describe('athletes', () => {
       });
     });
 
+    it("reads each athlete's own coach payment details without leaking the other coach's", async () => {
+      const coachA = await registerCoach(app, { email: 'coach-a@ironforge.test', slug: 'coach-a' });
+      const coachB = await registerCoach(app, {
+        email: 'coach-b@ironforge.test',
+        slug: 'coach-b',
+        displayName: 'Coach B',
+      });
+
+      await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(coachA.accessToken),
+        payload: { pixKey: 'coach-a@ironforge.test', pixKeyType: 'email', monthlyPriceCents: 10000 },
+      });
+      await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(coachB.accessToken),
+        payload: { pixKey: 'coach-b@ironforge.test', pixKeyType: 'email', monthlyPriceCents: 20000 },
+      });
+
+      const { athlete: athleteA } = await inviteAndRegisterAthlete(coachA.accessToken, {
+        email: 'athlete-a@ironforge.test',
+      });
+      const { athlete: athleteB } = await inviteAndRegisterAthlete(coachB.accessToken, {
+        email: 'athlete-b@ironforge.test',
+      });
+
+      const paymentA = await app.inject({
+        method: 'GET',
+        url: '/athletes/me/coach-payment',
+        headers: bearer(athleteA.accessToken),
+      });
+      const paymentB = await app.inject({
+        method: 'GET',
+        url: '/athletes/me/coach-payment',
+        headers: bearer(athleteB.accessToken),
+      });
+
+      expect(paymentA.json()).toMatchObject({
+        coachDisplayName: 'Coach Test',
+        pixKey: 'coach-a@ironforge.test',
+        monthlyPriceCents: 10000,
+      });
+      expect(paymentB.json()).toMatchObject({
+        coachDisplayName: 'Coach B',
+        pixKey: 'coach-b@ironforge.test',
+        monthlyPriceCents: 20000,
+      });
+    });
+
     it('returns 404 for an athlete without a coach', async () => {
       const athlete = await registerAthlete(app);
 
