@@ -92,6 +92,7 @@ export const coachAthleteRelations = pgTable(
   (table) => [
     uniqueIndex('coach_athlete_relations_pair_unique').on(table.coachId, table.athleteId),
     index('coach_athlete_relations_coach_idx').on(table.coachId),
+    index('coach_athlete_relations_athlete_idx').on(table.athleteId),
   ],
 );
 

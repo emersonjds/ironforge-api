@@ -1,5 +1,5 @@
 {
-  "id": "111f8577-97c1-4b31-b829-65cb7529561c",
+  "id": "f7e70c68-7c8e-4e22-9617-0400f2b63ab0",
   "prevId": "42daca1a-288b-4031-a00b-df9ba12568ea",
   "version": "7",
   "dialect": "postgresql",
@@ -331,6 +331,21 @@
           "columns": [
             {
               "expression": "coach_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "coach_athlete_relations_athlete_idx": {
+          "name": "coach_athlete_relations_athlete_idx",
+          "columns": [
+            {
+              "expression": "athlete_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
