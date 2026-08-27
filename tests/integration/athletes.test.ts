@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { coachAthleteRelations } from '../../src/shared/db/schema/index.js';
 import { bearer, createTestApp, registerAthlete, registerCoach } from '../helpers/app.js';
 
-const { app } = await createTestApp();
+const { app, db } = await createTestApp();
 
 async function inviteAndRegisterAthlete(
   coachToken: string,
@@ -252,5 +253,99 @@ describe('athletes', () => {
     });
 
     expect(list.json()).toHaveLength(0);
+  });
+
+  describe('coach payment (pix)', () => {
+    it("reads the linked coach's pix payment details", async () => {
+      const coach = await registerCoach(app);
+      await app.inject({
+        method: 'PATCH',
+        url: '/coaches/me',
+        headers: bearer(coach.accessToken),
+        payload: { pixKey: 'coach@ironforge.test', pixKeyType: 'email', monthlyPriceCents: 25000, paymentNotes: 'Pix até dia 5' },
+      });
+      const { athlete } = await inviteAndRegisterAthlete(coach.accessToken);
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/athletes/me/coach-payment',
+        headers: bearer(athlete.accessToken),
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        coachDisplayName: 'Coach Test',
+        pixKey: 'coach@ironforge.test',
+        pixKeyType: 'email',
+        monthlyPriceCents: 25000,
+        paymentNotes: 'Pix até dia 5',
+      });
+    });
+
+    it('returns null payment fields when the coach has not configured pix yet', async () => {
+      const coach = await registerCoach(app);
+      const { athlete } = await inviteAndRegisterAthlete(coach.accessToken);
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/athletes/me/coach-payment',
+        headers: bearer(athlete.accessToken),
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        pixKey: null,
+        pixKeyType: null,
+        monthlyPriceCents: null,
+        paymentNotes: null,
+      });
+    });
+
+    it('returns 404 for an athlete without a coach', async () => {
+      const athlete = await registerAthlete(app);
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/athletes/me/coach-payment',
+        headers: bearer(athlete.accessToken),
+      });
+
+      expect(response.statusCode).toBe(404);
+    });
+
+    it('returns 404 while the coaching relation is still pending', async () => {
+      const coach = await registerCoach(app);
+      const athlete = await registerAthlete(app);
+      await db
+        .insert(coachAthleteRelations)
+        .values({ coachId: coach.user.coachId, athleteId: athlete.user.athleteId, status: 'pending' });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/athletes/me/coach-payment',
+        headers: bearer(athlete.accessToken),
+      });
+
+      expect(response.statusCode).toBe(404);
+    });
+
+    it('returns 404 after the coaching relation is terminated', async () => {
+      const coach = await registerCoach(app);
+      const { athlete } = await inviteAndRegisterAthlete(coach.accessToken);
+
+      await app.inject({
+        method: 'DELETE',
+        url: `/athletes/${athlete.user.id}`,
+        headers: bearer(coach.accessToken),
+      });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/athletes/me/coach-payment',
+        headers: bearer(athlete.accessToken),
+      });
+
+      expect(response.statusCode).toBe(404);
+    });
   });
 });
