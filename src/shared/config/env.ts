@@ -22,6 +22,14 @@ const envSchema = z.object({
     .string()
     .default('')
     .transform((value) => value.split(',').map((origin) => origin.trim()).filter(Boolean)),
+  /**
+   * Which proxies in front of the container are trusted for `X-Forwarded-For`.
+   * Rate limiting keys on `request.ip`; left empty behind a platform edge,
+   * every caller shares a single bucket. Trusting any proxy is the opposite
+   * mistake — the caller then picks their own key and the limit means nothing.
+   * Set to the platform's edge subnet, or `loopback,linklocal,uniquelocal`.
+   */
+  TRUSTED_PROXIES: z.string().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;
