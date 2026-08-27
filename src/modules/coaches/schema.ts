@@ -133,7 +133,7 @@ export const updateCoachBodySchema = z
       return;
     }
 
-    const { valid, normalized } = PIX_VALIDATORS[data.pixKeyType](data.pixKey);
+    const { valid } = PIX_VALIDATORS[data.pixKeyType](data.pixKey);
 
     if (!valid) {
       ctx.addIssue({
@@ -141,11 +141,14 @@ export const updateCoachBodySchema = z
         message: `pixKey is not a valid ${data.pixKeyType} key.`,
         path: ['pixKey'],
       });
-
-      return;
+    }
+  })
+  .transform((data) => {
+    if (!data.pixKey || !data.pixKeyType) {
+      return data;
     }
 
-    data.pixKey = normalized;
+    return { ...data, pixKey: PIX_VALIDATORS[data.pixKeyType](data.pixKey).normalized };
   });
 
 export const publicCoachSchema = z.object({
