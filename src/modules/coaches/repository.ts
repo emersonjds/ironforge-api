@@ -1,6 +1,11 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
-import { coachAthleteRelations, coachProfiles, users } from '../../shared/db/schema/index.js';
+import {
+  coachAthleteRelations,
+  coachPaymentAudit,
+  coachProfiles,
+  users,
+} from '../../shared/db/schema/index.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 
 type Db = Database | Transaction;
@@ -76,12 +81,58 @@ export function createCoachRepository(db: Database) {
         await tx.update(users).set({ displayName, updatedAt: new Date() }).where(eq(users.id, coachId));
       }
 
-      if (Object.keys(profilePatch).length > 0) {
-        await tx
-          .update(coachProfiles)
-          .set({ ...profilePatch, updatedAt: new Date() })
-          .where(eq(coachProfiles.userId, coachId));
-      }
+      if (Object.keys(profilePatch).length === 0) return;
+
+      const touchesPayment =
+        'pixKey' in profilePatch ||
+        'pixKeyType' in profilePatch ||
+        'monthlyPriceCents' in profilePatch;
+
+      const [before] = touchesPayment
+        ? await tx
+            .select({
+              pixKey: coachProfiles.pixKey,
+              pixKeyType: coachProfiles.pixKeyType,
+              monthlyPriceCents: coachProfiles.monthlyPriceCents,
+            })
+            .from(coachProfiles)
+            .where(eq(coachProfiles.userId, coachId))
+            .limit(1)
+        : [];
+
+      await tx
+        .update(coachProfiles)
+        .set({ ...profilePatch, updatedAt: new Date() })
+        .where(eq(coachProfiles.userId, coachId));
+
+      if (!before) return;
+
+      const next = {
+        pixKey: 'pixKey' in profilePatch ? (profilePatch.pixKey ?? null) : before.pixKey,
+        pixKeyType: 'pixKeyType' in profilePatch ? (profilePatch.pixKeyType ?? null) : before.pixKeyType,
+        monthlyPriceCents:
+          'monthlyPriceCents' in profilePatch
+            ? (profilePatch.monthlyPriceCents ?? null)
+            : before.monthlyPriceCents,
+      };
+
+      const unchanged =
+        next.pixKey === before.pixKey &&
+        next.pixKeyType === before.pixKeyType &&
+        next.monthlyPriceCents === before.monthlyPriceCents;
+
+      if (unchanged) return;
+
+      await tx.insert(coachPaymentAudit).values({
+        coachId,
+        changedBy: coachId,
+        previousPixKey: before.pixKey,
+        previousPixKeyType: before.pixKeyType,
+        previousMonthlyPriceCents: before.monthlyPriceCents,
+        newPixKey: next.pixKey,
+        newPixKeyType: next.pixKeyType,
+        newMonthlyPriceCents: next.monthlyPriceCents,
+      });
     },
 
     async findBySlug(slug: string) {

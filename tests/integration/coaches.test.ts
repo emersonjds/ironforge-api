@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { desc, eq } from 'drizzle-orm';
+import { coachPaymentAudit } from '../../src/shared/db/schema/index.js';
 import { bearer, createTestApp, registerCoach } from '../helpers/app.js';
 
-const { app } = await createTestApp();
+const { app, db } = await createTestApp();
 
 describe('coaches', () => {
   it('returns the authenticated coach profile with the active athlete count', async () => {
@@ -281,6 +283,76 @@ describe('coaches', () => {
 
       expect(response.statusCode).toBe(200);
       expect(response.json()).toMatchObject({ pixKey: null, pixKeyType: null });
+    });
+  });
+
+  describe('pix payment audit', () => {
+    const auditFor = (coachId: string) =>
+      db
+        .select()
+        .from(coachPaymentAudit)
+        .where(eq(coachPaymentAudit.coachId, coachId))
+        .orderBy(desc(coachPaymentAudit.changedAt));
+
+    const patch = (token: string, payload: Record<string, unknown>) =>
+      app.inject({ method: 'PATCH', url: '/coaches/me', headers: bearer(token), payload });
+
+    it('records the previous and the new key when the pix key changes', async () => {
+      const session = await registerCoach(app);
+
+      await patch(session.accessToken, { pixKey: 'first@ironforge.test', pixKeyType: 'email' });
+      await patch(session.accessToken, { pixKey: 'second@ironforge.test', pixKeyType: 'email' });
+
+      const trail = await auditFor(session.user.id);
+
+      expect(trail).toHaveLength(2);
+      expect(trail[0]).toMatchObject({
+        previousPixKey: 'first@ironforge.test',
+        newPixKey: 'second@ironforge.test',
+        changedBy: session.user.id,
+      });
+      expect(trail[1]).toMatchObject({ previousPixKey: null, newPixKey: 'first@ironforge.test' });
+    });
+
+    it('records a change to the monthly price', async () => {
+      const session = await registerCoach(app);
+
+      await patch(session.accessToken, { monthlyPriceCents: 19900 });
+
+      const [entry] = await auditFor(session.user.id);
+
+      expect(entry).toMatchObject({
+        previousMonthlyPriceCents: null,
+        newMonthlyPriceCents: 19900,
+      });
+    });
+
+    it('does not record when the payment fields are untouched', async () => {
+      const session = await registerCoach(app);
+
+      await patch(session.accessToken, { bio: 'treino de forca' });
+
+      expect(await auditFor(session.user.id)).toHaveLength(0);
+    });
+
+    it('does not record when the pix key is written with the same value', async () => {
+      const session = await registerCoach(app);
+
+      await patch(session.accessToken, { pixKey: 'same@ironforge.test', pixKeyType: 'email' });
+      await patch(session.accessToken, { pixKey: 'same@ironforge.test', pixKeyType: 'email' });
+
+      expect(await auditFor(session.user.id)).toHaveLength(1);
+    });
+
+    it('records clearing the key, which is how an attacker would cover tracks', async () => {
+      const session = await registerCoach(app);
+
+      await patch(session.accessToken, { pixKey: 'gone@ironforge.test', pixKeyType: 'email' });
+      await patch(session.accessToken, { pixKey: null, pixKeyType: null });
+
+      const [entry] = await auditFor(session.user.id);
+
+      expect(entry).toMatchObject({ previousPixKey: 'gone@ironforge.test', newPixKey: null });
     });
   });
 });
