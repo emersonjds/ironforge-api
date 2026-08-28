@@ -14,10 +14,20 @@ import {
   pendingInviteSchema,
   updateAthleteBodySchema,
 } from './schema.js';
+import { createEmailClient } from '../../shared/email/client.js';
+import { athleteInvite } from '../../shared/email/templates.js';
 import { createAthleteService } from './service.js';
 
 export const athletesRoutes: FastifyPluginAsyncZod = async (app) => {
-  const service = createAthleteService({ db: app.db, repository: createAthleteRepository() });
+  const email = createEmailClient(app.env);
+  const service = createAthleteService({
+    db: app.db,
+    repository: createAthleteRepository(),
+    mailer: {
+      sendInvite: (params) => email.send(athleteInvite(params)),
+    },
+    onMailError: (error) => app.log.error({ err: error }, 'invite email failed'),
+  });
 
   app.get(
     '/athletes',
