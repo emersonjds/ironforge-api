@@ -19,12 +19,15 @@ type SignAccessToken = (payload: {
   athleteId?: string;
 }) => string;
 
+export const PASSWORD_RESET_TTL_MINUTES = 30;
+
 export function createAuthService(deps: {
   repository: AuthRepository;
   signAccessToken: SignAccessToken;
   refreshTokenTtlDays: number;
+  sendPasswordReset?: (params: { to: string; token: string }) => Promise<void>;
 }) {
-  const { repository, signAccessToken, refreshTokenTtlDays } = deps;
+  const { repository, signAccessToken, refreshTokenTtlDays, sendPasswordReset } = deps;
 
   async function issueSession(user: UserRecord, familyId?: string) {
     const { coachId, athleteId } = await repository.findProfiles(user.id);
@@ -186,6 +189,49 @@ export function createAuthService(deps: {
       const { coachId, athleteId } = await repository.findProfiles(user.id);
 
       return toUserView(user, coachId, athleteId);
+    },
+
+    /**
+     * Always resolves the same way. Telling the caller whether an address is
+     * registered turns this route into an account enumeration oracle, and the
+     * login path already goes out of its way to avoid that.
+     */
+    async requestPasswordReset(email: string) {
+      const user = await repository.findUserByEmail(email);
+
+      if (!user) return;
+
+      const token = randomBytes(32).toString('base64url');
+
+      await repository.createPasswordResetToken({
+        userId: user.id,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MINUTES * 60 * 1000),
+      });
+
+      await sendPasswordReset?.({ to: user.email, token });
+    },
+
+    async resetPassword(token: string, password: string) {
+      const stored = await repository.findUnusedResetToken(hashToken(token));
+
+      if (!stored) {
+        throw new BadRequestError('INVALID_RESET_TOKEN', 'This reset link is invalid or already used.');
+      }
+
+      if (stored.expiresAt.getTime() < Date.now()) {
+        throw new BadRequestError('RESET_TOKEN_EXPIRED', 'This reset link has expired.');
+      }
+
+      const claimed = await repository.consumeResetTokenAndSetPassword(
+        stored.id,
+        stored.userId,
+        await hashPassword(password),
+      );
+
+      if (!claimed) {
+        throw new BadRequestError('INVALID_RESET_TOKEN', 'This reset link is invalid or already used.');
+      }
     },
   };
 }
