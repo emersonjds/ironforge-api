@@ -15,6 +15,7 @@ const DESCRIPTIONS: Record<number, string> = {
   404: 'Resource does not exist, or belongs to another tenant.',
   409: 'Conflicts with the current state of the resource.',
   422: 'Payload failed schema validation.',
+  429: 'Too many requests; slow down and retry later.',
   503: 'A dependency required by this operation is not configured.',
 };
 

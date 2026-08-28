@@ -11,7 +11,7 @@ export const TEST_ENV = {
   HOST: '127.0.0.1',
   LOG_LEVEL: 'silent',
   DATABASE_URL: TEST_DATABASE_URL,
-  JWT_SECRET: 'test-secret-with-at-least-32-characters-long',
+  JWT_SECRET: 'sYt4kQ9vZpL2hXwR7bNcE1oFdMj8uAgI5rT3nWq6zVxK0lHc',
   ACCESS_TOKEN_TTL: '15m',
   REFRESH_TOKEN_TTL_DAYS: '30',
   CORS_ORIGINS: '',

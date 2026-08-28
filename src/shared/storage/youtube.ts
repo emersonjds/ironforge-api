@@ -1,13 +1,23 @@
 const YOUTUBE_ID = /^[\w-]{11}$/;
 
-const PATTERNS = [
-  /(?:youtube\.com|youtube-nocookie\.com)\/watch\?(?:.*&)?v=([\w-]{11})/,
-  /youtu\.be\/([\w-]{11})/,
-  /(?:youtube\.com|youtube-nocookie\.com)\/embed\/([\w-]{11})/,
-  /(?:youtube\.com|youtube-nocookie\.com)\/shorts\/([\w-]{11})/,
-  /(?:youtube\.com|youtube-nocookie\.com)\/v\/([\w-]{11})/,
-  /(?:youtube\.com|youtube-nocookie\.com)\/live\/([\w-]{11})/,
-];
+const ALLOWED_HOSTS = new Set(['youtube.com', 'youtube-nocookie.com', 'youtu.be']);
+const PATH_PREFIXES_WITH_ID = new Set(['embed', 'shorts', 'v', 'live']);
+
+function parseUrl(value: string): URL | null {
+  try {
+    return new URL(value);
+  } catch {
+    try {
+      return new URL(`https://${value}`);
+    } catch {
+      return null;
+    }
+  }
+}
+
+function hostnameWithoutWww(url: URL): string {
+  return url.hostname.replace(/^www\.|^m\./, '');
+}
 
 export function extractYoutubeVideoId(input: string): string | null {
   const value = input.trim();
@@ -16,12 +26,26 @@ export function extractYoutubeVideoId(input: string): string | null {
     return value;
   }
 
-  for (const pattern of PATTERNS) {
-    const match = pattern.exec(value);
+  const url = parseUrl(value);
 
-    if (match?.[1]) {
-      return match[1];
-    }
+  if (!url || !ALLOWED_HOSTS.has(hostnameWithoutWww(url))) {
+    return null;
+  }
+
+  if (hostnameWithoutWww(url) === 'youtu.be') {
+    const id = url.pathname.split('/').filter(Boolean)[0];
+    return id && YOUTUBE_ID.test(id) ? id : null;
+  }
+
+  const [firstSegment, secondSegment] = url.pathname.split('/').filter(Boolean);
+
+  if (firstSegment === 'watch') {
+    const id = url.searchParams.get('v');
+    return id && YOUTUBE_ID.test(id) ? id : null;
+  }
+
+  if (firstSegment && PATH_PREFIXES_WITH_ID.has(firstSegment) && secondSegment) {
+    return YOUTUBE_ID.test(secondSegment) ? secondSegment : null;
   }
 
   return null;

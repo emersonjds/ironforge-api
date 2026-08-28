@@ -5,6 +5,7 @@ import {
   athleteProfiles,
   coachAthleteRelations,
   coachProfiles,
+  passwordResetTokens,
   refreshTokens,
   users,
 } from '../../shared/db/schema/index.js';
@@ -185,11 +186,77 @@ export function createAuthRepository(db: Database) {
       await db.update(refreshTokens).set({ replacedBy }).where(eq(refreshTokens.id, id));
     },
 
+    async createPasswordResetToken(input: { userId: string; tokenHash: string; expiresAt: Date }) {
+      const [row] = await db.insert(passwordResetTokens).values(input).returning();
+
+      return row!;
+    },
+
+    async findUnusedResetToken(tokenHash: string) {
+      const [row] = await db
+        .select()
+        .from(passwordResetTokens)
+        .where(and(eq(passwordResetTokens.tokenHash, tokenHash), isNull(passwordResetTokens.usedAt)))
+        .limit(1);
+
+      return row;
+    },
+
+    /**
+     * Marking used and rotating the password happen together: a reset that
+     * changed the password but left the token usable would let the same link
+     * be replayed by whoever else has it.
+     */
+    async consumeResetTokenAndSetPassword(tokenId: string, userId: string, passwordHash: string) {
+      return db.transaction(async (tx) => {
+        const claimed = await tx
+          .update(passwordResetTokens)
+          .set({ usedAt: new Date() })
+          .where(and(eq(passwordResetTokens.id, tokenId), isNull(passwordResetTokens.usedAt)))
+          .returning({ id: passwordResetTokens.id });
+
+        if (claimed.length === 0) return false;
+
+        await tx
+          .update(users)
+          .set({ passwordHash, updatedAt: new Date() })
+          .where(eq(users.id, userId));
+
+        await tx
+          .update(refreshTokens)
+          .set({ revokedAt: new Date() })
+          .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+
+        return true;
+      });
+    },
+
     async revokeFamily(familyId: string) {
       await db
         .update(refreshTokens)
         .set({ revokedAt: new Date() })
         .where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
+    },
+
+    async incrementFailedAttempts(userId: string): Promise<number> {
+      const [row] = await db
+        .update(users)
+        .set({ failedLoginAttempts: sql`${users.failedLoginAttempts} + 1` })
+        .where(eq(users.id, userId))
+        .returning({ failedLoginAttempts: users.failedLoginAttempts });
+
+      return row!.failedLoginAttempts;
+    },
+
+    async lockUntil(userId: string, until: Date) {
+      await db.update(users).set({ lockedUntil: until }).where(eq(users.id, userId));
+    },
+
+    async resetFailedAttempts(userId: string) {
+      await db
+        .update(users)
+        .set({ failedLoginAttempts: 0, lockedUntil: null })
+        .where(eq(users.id, userId));
     },
   };
 }

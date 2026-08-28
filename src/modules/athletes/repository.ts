@@ -102,6 +102,29 @@ export function createAthleteRepository() {
       return row?.count ?? 0;
     },
 
+    async findActiveCoachPayment(tx: Db, athleteId: string) {
+      const [row] = await tx
+        .select({
+          coachDisplayName: users.displayName,
+          pixKey: coachProfiles.pixKey,
+          pixKeyType: coachProfiles.pixKeyType,
+          monthlyPriceCents: coachProfiles.monthlyPriceCents,
+          paymentNotes: coachProfiles.paymentNotes,
+        })
+        .from(coachAthleteRelations)
+        .innerJoin(coachProfiles, eq(coachProfiles.userId, coachAthleteRelations.coachId))
+        .innerJoin(users, eq(users.id, coachProfiles.userId))
+        .where(
+          and(
+            eq(coachAthleteRelations.athleteId, athleteId),
+            eq(coachAthleteRelations.status, 'active'),
+          ),
+        )
+        .limit(1);
+
+      return row;
+    },
+
     async getMaxAthletes(tx: Db, coachId: string) {
       const [row] = await tx
         .select({ maxAthletes: coachProfiles.maxAthletes })
@@ -132,6 +155,16 @@ export function createAthleteRepository() {
         .from(athleteInvites)
         .where(and(eq(athleteInvites.coachId, coachId), isNull(athleteInvites.acceptedAt)))
         .orderBy(desc(athleteInvites.createdAt));
+    },
+
+    async findDisplayName(tx: Db, userId: string) {
+      const [row] = await tx
+        .select({ displayName: users.displayName })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+
+      return row?.displayName ?? null;
     },
 
     async deletePendingInvite(tx: Db, coachId: string, inviteId: string) {

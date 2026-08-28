@@ -8,6 +8,8 @@ import {
   listSessionsQuerySchema,
   loadHistoryEntrySchema,
   loadHistoryQuerySchema,
+  loadHistorySummaryQuerySchema,
+  loadHistorySummarySchema,
   logSetBodySchema,
   personalRecordSchema,
   personalRecordsQuerySchema,
@@ -179,14 +181,33 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: {
         tags: ['sessions'],
         operationId: 'listLoadHistory',
-        summary: 'List the most recent non-invalidated load history entries for an exercise',
-        description: 'Warmup sets never create a load history entry, so they never appear here. A coach caller must pass `athleteId`.',
+        summary: 'List the most recent non-invalidated load history entries, across all exercises or filtered by one',
+        description:
+          'Warmup sets never create a load history entry, so they never appear here. Omitting `exerciseId` returns the series across every exercise. A coach caller must pass `athleteId`.',
         security: [{ bearerAuth: [] }],
         querystring: loadHistoryQuerySchema,
         response: { 200: z.array(loadHistoryEntrySchema), ...errorResponses(400, 401, 403) },
       },
     },
     async (request) => service.loadHistory(request.user, request.query),
+  );
+
+  app.get(
+    '/load-history/summary',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['sessions'],
+        operationId: 'getLoadHistorySummary',
+        summary: 'Weekly volume and top load, aggregated across all exercises',
+        description:
+          'Volume is sum(weight * reps) per ISO week and top load is the heaviest single set that week, both aggregated in the database. A coach caller must pass `athleteId`.',
+        security: [{ bearerAuth: [] }],
+        querystring: loadHistorySummaryQuerySchema,
+        response: { 200: loadHistorySummarySchema, ...errorResponses(400, 401, 403) },
+      },
+    },
+    async (request) => service.summary(request.user, request.query),
   );
 
   app.get(

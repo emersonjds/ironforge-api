@@ -25,10 +25,15 @@ describe('youtube url parsing', () => {
     const forms = [
       'https://www.youtube.com/watch?v=rT7DgCr-3pg',
       'https://www.youtube.com/watch?app=desktop&v=rT7DgCr-3pg&t=10s',
+      'https://www.youtube.com/watch?v=rT7DgCr-3pg&list=PL1234567890&index=2',
       'https://youtu.be/rT7DgCr-3pg',
       'https://youtu.be/rT7DgCr-3pg?si=abc',
       'https://www.youtube.com/embed/rT7DgCr-3pg',
       'https://www.youtube.com/shorts/rT7DgCr-3pg',
+      'https://www.youtube-nocookie.com/watch?v=rT7DgCr-3pg',
+      'https://www.youtube-nocookie.com/embed/rT7DgCr-3pg',
+      'https://m.youtube.com/watch?v=rT7DgCr-3pg',
+      'youtube.com/watch?v=rT7DgCr-3pg',
       'rT7DgCr-3pg',
     ];
 
@@ -40,6 +45,21 @@ describe('youtube url parsing', () => {
   it('rejects anything that is not a youtube reference', () => {
     expect(extractYoutubeVideoId('https://vimeo.com/123456')).toBeNull();
     expect(extractYoutubeVideoId('not a url')).toBeNull();
+    expect(extractYoutubeVideoId('https://evil.com/?youtube.com/watch?v=rT7DgCr-3pg')).toBeNull();
+    expect(extractYoutubeVideoId('https://notyoutube.com/watch?v=rT7DgCr-3pg')).toBeNull();
+    expect(extractYoutubeVideoId('https://www.youtube.com/playlist?list=PL1234567890')).toBeNull();
+    expect(extractYoutubeVideoId('https://www.youtube.com/')).toBeNull();
+  });
+
+  it('answers in milliseconds for a 1MB pathological input, with no ReDoS', () => {
+    const payload = 'youtube.com/watch?'.repeat(60_000);
+
+    const start = performance.now();
+    const result = extractYoutubeVideoId(payload);
+    const elapsedMs = performance.now() - start;
+
+    expect(result).toBeNull();
+    expect(elapsedMs).toBeLessThan(50);
   });
 });
 
@@ -82,6 +102,23 @@ describe('videos', () => {
 
     expect(response.statusCode).toBe(400);
     expect(response.json().error.code).toBe('INVALID_YOUTUBE_URL');
+  });
+
+  it('rejects an oversized pathological url in milliseconds, before it reaches parsing', async () => {
+    const coach = await registerCoach(app);
+    const payload = 'youtube.com/watch?'.repeat(50_000);
+
+    const start = performance.now();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/videos/youtube',
+      headers: bearer(coach.accessToken),
+      payload: { url: payload, title: 'Payload too big' },
+    });
+    const elapsedMs = performance.now() - start;
+
+    expect(response.statusCode).toBe(422);
+    expect(elapsedMs).toBeLessThan(200);
   });
 
   it('answers 503 for uploads when storage is not configured', async () => {
