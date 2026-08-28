@@ -87,10 +87,6 @@ export function createAthleteRepository() {
           and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.athleteId, athleteId)),
         );
 
-      await tx
-        .update(athleteProfiles)
-        .set({ coachId: null, updatedAt: new Date() })
-        .where(eq(athleteProfiles.userId, athleteId));
     },
 
     async countActiveRelations(tx: Db, coachId: string) {
