@@ -24,8 +24,22 @@ export function isTransactionPooler(url: string): boolean {
   }
 }
 
-export function createDatabase(url: string, max = 10) {
-  const client = postgres(url, { max, prepare: !isTransactionPooler(url) });
+const STATEMENT_TIMEOUT_MS = 30_000;
+
+/**
+ * `sslmode=require` only encrypts; it accepts any certificate, so a
+ * man-in-the-middle can still terminate the TLS session. `verify-full`
+ * checks the certificate chain and the hostname, which is what actually
+ * stops that. The local docker postgres used in development has no TLS at
+ * all, so this only applies once we are running in production.
+ */
+export function createDatabase(url: string, max = 10, isProduction = false) {
+  const client = postgres(url, {
+    max,
+    prepare: !isTransactionPooler(url),
+    ssl: isProduction ? 'verify-full' : false,
+    connection: { statement_timeout: STATEMENT_TIMEOUT_MS },
+  });
   const db = drizzle(client, { schema });
 
   return { db, client };

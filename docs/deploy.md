@@ -52,15 +52,20 @@ Localmente (fora do container), o mesmo efeito é `npm run db:migrate` (usa `tsx
 
 ## 4. Seed inicial (opcional, mas necessário pro catálogo de exercícios existir)
 
-Depois da primeira migration, popule o catálogo de exercícios e, se quiser dados de demonstração:
+Depois da primeira migration, popule o catálogo de exercícios:
 
 ```bash
 npm run db:seed         # catálogo de exercícios global
 npm run db:seed:videos  # vídeos demo dos exercícios
-npm run db:seed:demo    # conta de demonstração (coach + aluno + plano) para validar o produto
 ```
 
-Esses três scripts usam `tsx`, então rode-os localmente (ou num shell dentro do container de build, nunca na imagem final de produção, que não tem `tsx`) apontando `DATABASE_URL` para o banco de produção.
+Esses dois scripts usam `tsx`, então rode-os localmente (ou num shell dentro do container de build, nunca na imagem final de produção, que não tem `tsx`) apontando `DATABASE_URL` para o banco de produção. São seed de **catálogo**: dado público e reutilizável, seguro em produção.
+
+**`npm run db:seed:demo` nunca roda em produção.** Cria duas contas de teste (`personal@ironforge.test` / `aluno@ironforge.test`) só para validar o produto em ambiente local ou de staging. O script recusa rodar com `NODE_ENV=production` e exige a variável `SEED_DEMO_PASSWORD` (sem valor padrão, sem imprimir a senha no log):
+
+```bash
+SEED_DEMO_PASSWORD=$(openssl rand -base64 24) npm run db:seed:demo
+```
 
 ## 5. Confirmar que subiu
 
