@@ -1,7 +1,7 @@
 import { and, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
 import {
-  athleteProfiles,
+  coachAthleteRelations,
   exerciseDemos,
   exercises,
   users,
@@ -99,11 +99,21 @@ export function createVideosRepository(db: Database) {
       });
     },
 
+    /**
+     * Reads the active relation, not the denormalised column on the profile:
+     * ending a relationship marks the relation terminated, and an athlete whose
+     * coaching ended must stop seeing that coach's videos.
+     */
     async findAthleteCoachId(athleteId: string) {
       const [row] = await db
-        .select({ coachId: athleteProfiles.coachId })
-        .from(athleteProfiles)
-        .where(eq(athleteProfiles.userId, athleteId))
+        .select({ coachId: coachAthleteRelations.coachId })
+        .from(coachAthleteRelations)
+        .where(
+          and(
+            eq(coachAthleteRelations.athleteId, athleteId),
+            eq(coachAthleteRelations.status, 'active'),
+          ),
+        )
         .limit(1);
 
       return row?.coachId ?? null;

@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
 import {
   coachAthleteRelations,
@@ -54,13 +54,14 @@ export function createCoachRepository(db: Database) {
     },
 
     async isSlugTaken(tx: Db, slug: string, excludeCoachId: string) {
-      const [row] = await tx
-        .select({ userId: coachProfiles.userId })
-        .from(coachProfiles)
-        .where(and(eq(coachProfiles.slug, slug), ne(coachProfiles.userId, excludeCoachId)))
-        .limit(1);
+      // Goes through a security definer function because the answer lives in
+      // other tenants' rows, which row level security correctly hides. The
+      // function returns only a boolean, and the slug is already public.
+      const rows = await tx.execute<{ taken: boolean }>(
+        sql`select is_coach_slug_taken(${slug}, ${excludeCoachId}::uuid) as taken`,
+      );
 
-      return Boolean(row);
+      return Boolean(rows[0]?.taken);
     },
 
     async countActiveAthletes(tx: Db, coachId: string) {
