@@ -26,6 +26,9 @@ declare module 'fastify' {
   }
 }
 
+const JWT_ISSUER = 'ironforge-api';
+const JWT_AUDIENCE = 'ironforge-clients';
+
 /**
  * Driver errors carry `.query` and `.parameters`, and pino's default `err`
  * serializer copies every own property — which puts pix keys, password hashes
@@ -52,6 +55,10 @@ export async function buildApp({ env, db }: AppDeps) {
         : {
             level: env.LOG_LEVEL,
             serializers: { err: serializeError },
+            redact: {
+              paths: ['req.headers.authorization', 'req.headers.cookie'],
+              censor: '[redacted]',
+            },
             transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty' } : undefined,
           },
   };
@@ -69,8 +76,21 @@ export async function buildApp({ env, db }: AppDeps) {
   await app.register(rateLimit, {
     max: env.NODE_ENV === 'test' ? Number.MAX_SAFE_INTEGER : 200,
     timeWindow: '1 minute',
+    // Runs after each route's own auth hook so an authenticated caller is throttled by
+    // token identity, not by the shared edge IP many callers can sit behind.
+    hook: 'preHandler',
+    keyGenerator: (request) => request.user?.sub ?? request.ip,
   });
-  await app.register(jwt, { secret: env.JWT_SECRET, sign: { expiresIn: env.ACCESS_TOKEN_TTL } });
+  await app.register(jwt, {
+    secret: env.JWT_SECRET,
+    sign: { expiresIn: env.ACCESS_TOKEN_TTL, iss: JWT_ISSUER, aud: JWT_AUDIENCE },
+    verify: {
+      algorithms: ['HS256'],
+      requiredClaims: ['exp'],
+      allowedIss: JWT_ISSUER,
+      allowedAud: JWT_AUDIENCE,
+    },
+  });
 
   await app.register(swagger, {
     openapi: {
@@ -147,7 +167,17 @@ export async function buildApp({ env, db }: AppDeps) {
       });
     }
 
-    request.log.error({ err: error }, 'unhandled error');
+    request.log.error(
+      {
+        err: {
+          name: fastifyError.name,
+          message: fastifyError.message,
+          stack: fastifyError.stack,
+          code: fastifyError.code,
+        },
+      },
+      'unhandled error',
+    );
 
     return reply.status(500).send({
       error: { code: 'INTERNAL_ERROR', message: 'Unexpected server error.', details: {} },
