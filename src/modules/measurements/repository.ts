@@ -89,6 +89,14 @@ export function createMeasurementsRepository(db: Database) {
       return row;
     },
 
+    listPhotosForMeasurement(exec: Queryable, measurementId: string) {
+      return exec
+        .select()
+        .from(progressPhotos)
+        .where(eq(progressPhotos.measurementId, measurementId))
+        .orderBy(progressPhotos.angle, desc(progressPhotos.takenAt));
+    },
+
     async updatePhoto(exec: Queryable, id: string, values: Partial<NewPhoto>) {
       const [row] = await exec
         .update(progressPhotos)

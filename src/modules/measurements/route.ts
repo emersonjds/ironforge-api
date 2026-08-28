@@ -157,6 +157,24 @@ export const measurementsRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.get(
+    '/measurements/:id/photos',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'listMeasurementPhotos',
+        summary: 'List the progress photos of a measurement, each with a short-lived read URL',
+        description:
+          'Read URLs are signed on every call and expire in 5 minutes. Ask again instead of caching them.',
+        security: [{ bearerAuth: [] }],
+        params: measurementIdParamsSchema,
+        response: { 200: z.array(photoSchema), ...errorResponses(401, 404) },
+      },
+    },
+    async (request) => service.listPhotos(request.user, request.params.id),
+  );
+
+  app.get(
     '/photos/:id',
     {
       onRequest: [authenticate],
