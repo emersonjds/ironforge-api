@@ -157,6 +157,16 @@ export function createAthleteRepository() {
         .orderBy(desc(athleteInvites.createdAt));
     },
 
+    async findDisplayName(tx: Db, userId: string) {
+      const [row] = await tx
+        .select({ displayName: users.displayName })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+
+      return row?.displayName ?? null;
+    },
+
     async deletePendingInvite(tx: Db, coachId: string, inviteId: string) {
       const rows = await tx
         .delete(athleteInvites)

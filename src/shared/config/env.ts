@@ -30,6 +30,14 @@ const envSchema = z.object({
    * Set to the platform's edge subnet, or `loopback,linklocal,uniquelocal`.
    */
   TRUSTED_PROXIES: z.string().default(''),
+  /**
+   * Both empty disables sending: every flow still works and the message goes
+   * nowhere. The sending domain needs SPF and DKIM verified at the provider,
+   * or the invite lands in spam and the athlete never arrives.
+   */
+  EMAIL_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
+  WEB_APP_URL: z.string().url().default('http://localhost:3000'),
 });
 
 export type Env = z.infer<typeof envSchema>;
