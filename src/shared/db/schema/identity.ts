@@ -63,7 +63,6 @@ export const athleteProfiles = pgTable(
     userId: uuid('user_id')
       .primaryKey()
       .references(() => users.id, { onDelete: 'restrict' }),
-    coachId: uuid('coach_id').references(() => coachProfiles.userId, { onDelete: 'restrict' }),
     goal: goalEnum('goal').notNull().default('hypertrophy'),
     experienceLevel: experienceEnum('experience_level').notNull().default('intermediate'),
     unitSystem: unitSystemEnum('unit_system').notNull().default('kg'),
@@ -74,7 +73,6 @@ export const athleteProfiles = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('athlete_profiles_coach_idx').on(table.coachId)],
 );
 
 export const coachAthleteRelations = pgTable(
