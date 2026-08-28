@@ -72,7 +72,14 @@ export async function buildApp({ env, db }: AppDeps) {
   app.decorate('env', env);
 
   await app.register(helmet);
-  await app.register(cors, { origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : false });
+  // Em desenvolvimento a origem é qualquer uma: a porta do painel muda sozinha
+  // quando a 3000 está ocupada, e ficar reeditando a lista para descobrir isso
+  // custa mais do que protege numa máquina local. Fora de desenvolvimento a
+  // lista é obrigatória — aberto ali deixaria qualquer site disparar chamada
+  // autenticada em nome do personal.
+  await app.register(cors, {
+    origin: env.NODE_ENV === 'development' ? true : env.CORS_ORIGINS.length > 0 && env.CORS_ORIGINS,
+  });
   await app.register(rateLimit, {
     max: env.NODE_ENV === 'test' ? Number.MAX_SAFE_INTEGER : 200,
     timeWindow: '1 minute',
