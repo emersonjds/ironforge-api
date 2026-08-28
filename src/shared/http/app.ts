@@ -77,8 +77,11 @@ export async function buildApp({ env, db }: AppDeps) {
   // custa mais do que protege numa máquina local. Fora de desenvolvimento a
   // lista é obrigatória — aberto ali deixaria qualquer site disparar chamada
   // autenticada em nome do personal.
+  // O default do plugin é GET/HEAD/POST: sem esta lista o preflight de DELETE e
+  // PATCH volta sem o método, e o navegador barra a chamada antes de ela sair.
   await app.register(cors, {
     origin: env.NODE_ENV === 'development' ? true : env.CORS_ORIGINS.length > 0 && env.CORS_ORIGINS,
+    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'],
   });
   await app.register(rateLimit, {
     max: env.NODE_ENV === 'test' ? Number.MAX_SAFE_INTEGER : 200,
