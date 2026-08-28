@@ -42,3 +42,15 @@ export const authResponseSchema = z.object({
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 export type LoginBody = z.infer<typeof loginBodySchema>;
 export type AuthenticatedUserView = z.infer<typeof userSchema>;
+
+export const forgotPasswordBodySchema = z.object({
+  email: z.email(),
+});
+
+export const resetPasswordBodySchema = z.object({
+  token: z.string().min(1).max(200),
+  password: z.string().min(8).max(128),
+});
+
+export type ForgotPasswordBody = z.infer<typeof forgotPasswordBodySchema>;
+export type ResetPasswordBody = z.infer<typeof resetPasswordBodySchema>;

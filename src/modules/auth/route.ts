@@ -3,21 +3,41 @@ import { z } from 'zod';
 import { authenticate } from '../../shared/auth/guard.js';
 import { errorResponses } from '../../shared/http/openapi.js';
 import { createAuthRepository } from './repository.js';
+import { createEmailClient } from '../../shared/email/client.js';
+import { passwordReset } from '../../shared/email/templates.js';
 import {
   authResponseSchema,
+  forgotPasswordBodySchema,
   loginBodySchema,
   refreshBodySchema,
   registerBodySchema,
+  resetPasswordBodySchema,
   userSchema,
 } from './schema.js';
-import { createAuthService } from './service.js';
+import { createAuthService, PASSWORD_RESET_TTL_MINUTES } from './service.js';
 
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
+  const email = createEmailClient(app.env);
   const service = createAuthService({
     repository: createAuthRepository(app.db),
     signAccessToken: (payload) => app.jwt.sign(payload),
     refreshTokenTtlDays: app.env.REFRESH_TOKEN_TTL_DAYS,
+    sendPasswordReset: ({ to, token }) =>
+      email.send(
+        passwordReset({
+          to,
+          resetLink: `${app.env.WEB_APP_URL}/reset-password?token=${token}`,
+          expiresInMinutes: PASSWORD_RESET_TTL_MINUTES,
+        }),
+      ),
   });
+
+  // Guessing an address here is cheap and the reset mail is the payload, so
+  // these two get a far tighter budget than the global limit.
+  const resetRateLimit =
+    app.env.NODE_ENV === 'test'
+      ? undefined
+      : { rateLimit: { max: 5, timeWindow: '15 minutes' } };
 
   app.post(
     '/auth/register',
@@ -100,5 +120,47 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) => service.me(request.user.sub),
+  );
+
+  app.post(
+    '/auth/forgot-password',
+    {
+      config: resetRateLimit,
+      schema: {
+        tags: ['auth'],
+        operationId: 'forgotPassword',
+        summary: 'Request a password reset link',
+        description:
+          'Always answers 202, whether or not the address is registered. Revealing which emails exist would turn this into an account enumeration oracle.',
+        body: forgotPasswordBodySchema,
+        response: { 202: z.null(), ...errorResponses(422) },
+      },
+    },
+    async (request, reply) => {
+      await service.requestPasswordReset(request.body.email);
+
+      return reply.status(202).send(null);
+    },
+  );
+
+  app.post(
+    '/auth/reset-password',
+    {
+      config: resetRateLimit,
+      schema: {
+        tags: ['auth'],
+        operationId: 'resetPassword',
+        summary: 'Set a new password from a reset link',
+        description:
+          'Single use. Applying the new password also revokes every refresh token the user holds, so a stolen session does not survive the reset.',
+        body: resetPasswordBodySchema,
+        response: { 204: z.null(), ...errorResponses(400, 422) },
+      },
+    },
+    async (request, reply) => {
+      await service.resetPassword(request.body.token, request.body.password);
+
+      return reply.status(204).send(null);
+    },
   );
 };
