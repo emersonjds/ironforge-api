@@ -42,6 +42,7 @@ export const createUploadBodySchema = z.object({
   title: z.string().min(2).max(140),
   contentType: z
     .string()
+    .max(100)
     .regex(/^video\/[a-z0-9.+-]+$/i, 'Only video content types are accepted.'),
   sizeBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES),
   performerGender: performerGenderSchema.default('all'),
@@ -55,7 +56,7 @@ export const uploadTicketSchema = z.object({
 });
 
 export const createYoutubeBodySchema = z.object({
-  url: z.string().min(11),
+  url: z.string().min(11).max(2048),
   title: z.string().min(2).max(140),
   performerGender: performerGenderSchema.default('all'),
 });
