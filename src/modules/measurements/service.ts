@@ -183,6 +183,36 @@ export function createMeasurementsService(deps: {
       return toPhotoView(photo);
     },
 
+    async listPhotos(user: AuthenticatedUser, measurementId: string) {
+      const measurement = await repository.findById(db, measurementId);
+
+      if (!measurement) {
+        throw new NotFoundError('MEASUREMENT_NOT_FOUND', 'Measurement not found.');
+      }
+
+      const photos = await (async () => {
+        if (user.athleteId && measurement.athleteId === user.athleteId) {
+          return repository.listPhotosForMeasurement(db, measurementId);
+        }
+
+        if (user.coachId) {
+          const rows = await withTenant(db, user.coachId, async (tx) => {
+            const active = await repository.findActiveRelation(tx, user.coachId!, measurement.athleteId);
+
+            return active ? repository.listPhotosForMeasurement(tx, measurementId) : null;
+          });
+
+          if (rows) {
+            return rows;
+          }
+        }
+
+        throw new NotFoundError('MEASUREMENT_NOT_FOUND', 'Measurement not found.');
+      })();
+
+      return Promise.all(photos.map(toPhotoView));
+    },
+
     async getPhoto(user: AuthenticatedUser, photoId: string) {
       const photo = await repository.findPhotoById(db, photoId);
 
