@@ -1,7 +1,7 @@
 ---
 name: data
 description: Especialista em banco e Drizzle. Use para alterar o schema, criar ou revisar migration, escrever query complexa, resolver problema de índice, plano de execução, N+1, deadlock, ou desenhar a política de RLS. Também para avaliar impacto de uma mudança de schema em dados existentes.
-model: sonnet
+model: opus
 tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 

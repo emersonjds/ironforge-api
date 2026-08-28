@@ -6,7 +6,7 @@ import { buildApp } from '../src/shared/http/app.js';
 const env = loadEnv({
   ...process.env,
   NODE_ENV: 'test',
-  JWT_SECRET: process.env.JWT_SECRET ?? 'openapi-generation-secret-with-32-chars',
+  JWT_SECRET: process.env.JWT_SECRET ?? 'sYt4kQ9vZpL2hXwR7bNcE1oFdMj8uAgI5rT3nWq6zVxK0lHc',
   DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://ironforge:ironforge@localhost:5432/ironforge',
 });
 

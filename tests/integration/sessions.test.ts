@@ -388,4 +388,137 @@ describe('sessions', () => {
       expect.objectContaining({ exerciseId: exercise.id, weight: 100, reps: 8 }),
     ]);
   });
+
+  async function logSetFor(accessToken: string, exerciseId: string, overrides: Partial<Record<string, unknown>> = {}) {
+    const start = await app.inject({
+      method: 'POST',
+      url: '/sessions',
+      headers: bearer(accessToken),
+      payload: { startedAt: new Date().toISOString() },
+    });
+    const sessionId = start.json().id;
+
+    return app.inject({
+      method: 'POST',
+      url: `/sessions/${sessionId}/sets`,
+      headers: bearer(accessToken),
+      payload: logSetPayload({ exerciseId, setIndex: 0, ...overrides }),
+    });
+  }
+
+  it('lists load history across every exercise when exerciseId is omitted', async () => {
+    const athlete = await registerAthlete(app);
+    const bench = await seedExercise('Bench Press');
+    const squat = await seedExercise('Squat');
+
+    await logSetFor(athlete.accessToken, bench.id, { weight: 100, reps: 8 });
+    await logSetFor(athlete.accessToken, squat.id, { weight: 140, reps: 5 });
+
+    const history = await app.inject({
+      method: 'GET',
+      url: '/load-history',
+      headers: bearer(athlete.accessToken),
+    });
+
+    expect(history.statusCode).toBe(200);
+    expect(history.json()).toHaveLength(2);
+    expect(history.json().map((entry: { exerciseId: string }) => entry.exerciseId).sort()).toEqual(
+      [bench.id, squat.id].sort(),
+    );
+  });
+
+  it('keeps filtering by a single exercise when exerciseId is passed', async () => {
+    const athlete = await registerAthlete(app);
+    const bench = await seedExercise('Bench Press');
+    const squat = await seedExercise('Squat');
+
+    await logSetFor(athlete.accessToken, bench.id, { weight: 100, reps: 8 });
+    await logSetFor(athlete.accessToken, squat.id, { weight: 140, reps: 5 });
+
+    const history = await app.inject({
+      method: 'GET',
+      url: `/load-history?exerciseId=${bench.id}`,
+      headers: bearer(athlete.accessToken),
+    });
+
+    expect(history.statusCode).toBe(200);
+    expect(history.json()).toEqual([expect.objectContaining({ exerciseId: bench.id, weight: 100 })]);
+  });
+
+  it('never leaks one athlete load history to another athlete', async () => {
+    const athleteA = await registerAthlete(app, { email: 'history-a@ironforge.test' });
+    const athleteB = await registerAthlete(app, { email: 'history-b@ironforge.test' });
+    const exercise = await seedExercise();
+
+    await logSetFor(athleteA.accessToken, exercise.id, { weight: 100, reps: 8 });
+    await logSetFor(athleteB.accessToken, exercise.id, { weight: 60, reps: 12 });
+
+    const asAthleteB = await app.inject({
+      method: 'GET',
+      url: '/load-history',
+      headers: bearer(athleteB.accessToken),
+    });
+
+    expect(asAthleteB.statusCode).toBe(200);
+    expect(asAthleteB.json()).toEqual([expect.objectContaining({ weight: 60, reps: 12 })]);
+  });
+
+  it('returns 404, not 403, when a coach without an active relation requests load history', async () => {
+    const athlete = await registerAthlete(app, { email: 'unrelated-athlete@ironforge.test' });
+    const unrelatedCoach = await registerCoach(app, { email: 'coach-z@ironforge.test', slug: 'coach-z' });
+
+    const history = await app.inject({
+      method: 'GET',
+      url: `/load-history?athleteId=${athlete.user.athleteId}`,
+      headers: bearer(unrelatedCoach.accessToken),
+    });
+
+    expect(history.statusCode).toBe(404);
+    expect(history.json().error.code).toBe('ATHLETE_NOT_FOUND');
+
+    const summary = await app.inject({
+      method: 'GET',
+      url: `/load-history/summary?athleteId=${athlete.user.athleteId}`,
+      headers: bearer(unrelatedCoach.accessToken),
+    });
+
+    expect(summary.statusCode).toBe(404);
+    expect(summary.json().error.code).toBe('ATHLETE_NOT_FOUND');
+  });
+
+  it('rejects a load-history limit above the pagination cap', async () => {
+    const athlete = await registerAthlete(app);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/load-history?limit=201',
+      headers: bearer(athlete.accessToken),
+    });
+
+    expect(response.statusCode).toBe(422);
+  });
+
+  it('aggregates weekly volume and top load in the database for the summary', async () => {
+    const athlete = await registerAthlete(app);
+    const exercise = await seedExercise();
+
+    const olderWeek = '2026-01-05T12:00:00.000Z';
+    const newerWeek = '2026-01-19T12:00:00.000Z';
+
+    await logSetFor(athlete.accessToken, exercise.id, { weight: 100, reps: 5, completedAt: olderWeek });
+    await logSetFor(athlete.accessToken, exercise.id, { weight: 80, reps: 10, completedAt: olderWeek });
+    await logSetFor(athlete.accessToken, exercise.id, { weight: 120, reps: 3, completedAt: newerWeek });
+
+    const summary = await app.inject({
+      method: 'GET',
+      url: '/load-history/summary',
+      headers: bearer(athlete.accessToken),
+    });
+
+    expect(summary.statusCode).toBe(200);
+    expect(summary.json().weeks).toEqual([
+      expect.objectContaining({ totalVolume: 1300, maxWeight: 100 }),
+      expect.objectContaining({ totalVolume: 360, maxWeight: 120 }),
+    ]);
+  });
 });

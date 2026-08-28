@@ -11,6 +11,7 @@ import type { SessionRecord, SessionsRepository, SetLogRecord } from './reposito
 import type {
   ListSessionsQuery,
   LoadHistoryQuery,
+  LoadHistorySummaryQuery,
   LogSetBody,
   PersonalRecordsQuery,
   StartSessionBody,
@@ -161,9 +162,9 @@ export function createSessionsService(deps: { repository: SessionsRepository; db
 
       return scope.role === 'coach'
         ? runAsCoach(scope.coachId, scope.athleteId, (tx) =>
-            repository.findLoadHistory(tx, scope.athleteId, query.exerciseId, query.limit),
+            repository.findLoadHistory(tx, scope.athleteId, query.exerciseId, query.limit, query.offset),
           )
-        : repository.findLoadHistory(db, scope.athleteId, query.exerciseId, query.limit);
+        : repository.findLoadHistory(db, scope.athleteId, query.exerciseId, query.limit, query.offset);
     },
 
     async personalRecords(user: AuthenticatedUser, query: PersonalRecordsQuery) {
@@ -174,6 +175,18 @@ export function createSessionsService(deps: { repository: SessionsRepository; db
             repository.findPersonalRecords(tx, scope.athleteId, query.exerciseId),
           )
         : repository.findPersonalRecords(db, scope.athleteId, query.exerciseId);
+    },
+
+    async summary(user: AuthenticatedUser, query: LoadHistorySummaryQuery) {
+      const scope = resolveScope(user, query.athleteId);
+
+      const weeks = await (scope.role === 'coach'
+        ? runAsCoach(scope.coachId, scope.athleteId, (tx) =>
+            repository.findWeeklySummary(tx, scope.athleteId, query.weeks),
+          )
+        : repository.findWeeklySummary(db, scope.athleteId, query.weeks));
+
+      return { weeks: weeks.reverse() };
     },
   };
 

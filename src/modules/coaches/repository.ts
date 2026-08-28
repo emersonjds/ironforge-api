@@ -1,12 +1,28 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
-import { coachAthleteRelations, coachProfiles, users } from '../../shared/db/schema/index.js';
+import {
+  coachAthleteRelations,
+  coachPaymentAudit,
+  coachProfiles,
+  users,
+} from '../../shared/db/schema/index.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 
 type Db = Database | Transaction;
 
 type CoachProfilePatch = Partial<
-  Pick<typeof coachProfiles.$inferInsert, 'bio' | 'cref' | 'specialties' | 'maxAthletes' | 'slug'>
+  Pick<
+    typeof coachProfiles.$inferInsert,
+    | 'bio'
+    | 'cref'
+    | 'specialties'
+    | 'maxAthletes'
+    | 'slug'
+    | 'pixKey'
+    | 'pixKeyType'
+    | 'monthlyPriceCents'
+    | 'paymentNotes'
+  >
 > & { displayName?: string };
 
 export function createCoachRepository(db: Database) {
@@ -23,6 +39,10 @@ export function createCoachRepository(db: Database) {
           cref: coachProfiles.cref,
           specialties: coachProfiles.specialties,
           maxAthletes: coachProfiles.maxAthletes,
+          pixKey: coachProfiles.pixKey,
+          pixKeyType: coachProfiles.pixKeyType,
+          monthlyPriceCents: coachProfiles.monthlyPriceCents,
+          paymentNotes: coachProfiles.paymentNotes,
           createdAt: users.createdAt,
         })
         .from(coachProfiles)
@@ -34,13 +54,14 @@ export function createCoachRepository(db: Database) {
     },
 
     async isSlugTaken(tx: Db, slug: string, excludeCoachId: string) {
-      const [row] = await tx
-        .select({ userId: coachProfiles.userId })
-        .from(coachProfiles)
-        .where(and(eq(coachProfiles.slug, slug), ne(coachProfiles.userId, excludeCoachId)))
-        .limit(1);
+      // Goes through a security definer function because the answer lives in
+      // other tenants' rows, which row level security correctly hides. The
+      // function returns only a boolean, and the slug is already public.
+      const rows = await tx.execute<{ taken: boolean }>(
+        sql`select is_coach_slug_taken(${slug}, ${excludeCoachId}::uuid) as taken`,
+      );
 
-      return Boolean(row);
+      return Boolean(rows[0]?.taken);
     },
 
     async countActiveAthletes(tx: Db, coachId: string) {
@@ -61,12 +82,58 @@ export function createCoachRepository(db: Database) {
         await tx.update(users).set({ displayName, updatedAt: new Date() }).where(eq(users.id, coachId));
       }
 
-      if (Object.keys(profilePatch).length > 0) {
-        await tx
-          .update(coachProfiles)
-          .set({ ...profilePatch, updatedAt: new Date() })
-          .where(eq(coachProfiles.userId, coachId));
-      }
+      if (Object.keys(profilePatch).length === 0) return;
+
+      const touchesPayment =
+        'pixKey' in profilePatch ||
+        'pixKeyType' in profilePatch ||
+        'monthlyPriceCents' in profilePatch;
+
+      const [before] = touchesPayment
+        ? await tx
+            .select({
+              pixKey: coachProfiles.pixKey,
+              pixKeyType: coachProfiles.pixKeyType,
+              monthlyPriceCents: coachProfiles.monthlyPriceCents,
+            })
+            .from(coachProfiles)
+            .where(eq(coachProfiles.userId, coachId))
+            .limit(1)
+        : [];
+
+      await tx
+        .update(coachProfiles)
+        .set({ ...profilePatch, updatedAt: new Date() })
+        .where(eq(coachProfiles.userId, coachId));
+
+      if (!before) return;
+
+      const next = {
+        pixKey: 'pixKey' in profilePatch ? (profilePatch.pixKey ?? null) : before.pixKey,
+        pixKeyType: 'pixKeyType' in profilePatch ? (profilePatch.pixKeyType ?? null) : before.pixKeyType,
+        monthlyPriceCents:
+          'monthlyPriceCents' in profilePatch
+            ? (profilePatch.monthlyPriceCents ?? null)
+            : before.monthlyPriceCents,
+      };
+
+      const unchanged =
+        next.pixKey === before.pixKey &&
+        next.pixKeyType === before.pixKeyType &&
+        next.monthlyPriceCents === before.monthlyPriceCents;
+
+      if (unchanged) return;
+
+      await tx.insert(coachPaymentAudit).values({
+        coachId,
+        changedBy: coachId,
+        previousPixKey: before.pixKey,
+        previousPixKeyType: before.pixKeyType,
+        previousMonthlyPriceCents: before.monthlyPriceCents,
+        newPixKey: next.pixKey,
+        newPixKeyType: next.pixKeyType,
+        newMonthlyPriceCents: next.monthlyPriceCents,
+      });
     },
 
     async findBySlug(slug: string) {

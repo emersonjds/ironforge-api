@@ -11,7 +11,7 @@ export const TEST_ENV = {
   HOST: '127.0.0.1',
   LOG_LEVEL: 'silent',
   DATABASE_URL: TEST_DATABASE_URL,
-  JWT_SECRET: 'test-secret-with-at-least-32-characters-long',
+  JWT_SECRET: 'sYt4kQ9vZpL2hXwR7bNcE1oFdMj8uAgI5rT3nWq6zVxK0lHc',
   ACCESS_TOKEN_TTL: '15m',
   REFRESH_TOKEN_TTL_DAYS: '30',
   CORS_ORIGINS: '',
@@ -24,14 +24,15 @@ export function databaseUrlFor(suite: string): string {
   return url.toString();
 }
 
-export function databaseNameFor(suite: string): string {
-  const base = new URL(TEST_DATABASE_URL).pathname.replace('/', '');
-
-  return `${base}_${suite}`.slice(0, 63);
+export function baseDatabaseName(): string {
+  return new URL(TEST_DATABASE_URL).pathname.replace('/', '');
 }
 
-export async function provisionDatabaseFor(suite: string): Promise<void> {
-  const name = databaseNameFor(suite);
+export function databaseNameFor(suite: string): string {
+  return `${baseDatabaseName()}_${suite}`.slice(0, 63);
+}
+
+export async function createDatabaseIfMissing(name: string): Promise<void> {
   const admin = postgres(adminUrl(), { max: 1 });
 
   try {
@@ -43,6 +44,10 @@ export async function provisionDatabaseFor(suite: string): Promise<void> {
   } finally {
     await admin.end();
   }
+}
+
+export async function provisionDatabaseFor(suite: string): Promise<void> {
+  await createDatabaseIfMissing(databaseNameFor(suite));
 
   const { db, client } = createDatabase(databaseUrlFor(suite), 1);
 

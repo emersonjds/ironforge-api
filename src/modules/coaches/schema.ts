@@ -1,5 +1,72 @@
 import { z } from 'zod';
-import { muscleSchema } from '../../shared/domain/enums.js';
+import { muscleSchema, pixKeyTypeSchema } from '../../shared/domain/enums.js';
+
+function onlyDigits(value: string): string {
+  return value.replace(/\D/g, '');
+}
+
+function checkDigit(base: string, weights: number[]): number {
+  const sum = weights.reduce((acc, weight, index) => acc + Number(base[index]) * weight, 0);
+  const remainder = sum % 11;
+
+  return remainder < 2 ? 0 : 11 - remainder;
+}
+
+function isValidCpf(digits: string): boolean {
+  if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) {
+    return false;
+  }
+
+  const base = digits.slice(0, 9);
+  const first = checkDigit(base, [10, 9, 8, 7, 6, 5, 4, 3, 2]);
+  const second = checkDigit(base + first, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+
+  return digits === `${base}${first}${second}`;
+}
+
+function isValidCnpj(digits: string): boolean {
+  if (digits.length !== 14 || /^(\d)\1{13}$/.test(digits)) {
+    return false;
+  }
+
+  const base = digits.slice(0, 12);
+  const first = checkDigit(base, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  const second = checkDigit(base + first, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+
+  return digits === `${base}${first}${second}`;
+}
+
+const PIX_VALIDATORS: Record<
+  z.infer<typeof pixKeyTypeSchema>,
+  (raw: string) => { valid: boolean; normalized: string }
+> = {
+  cpf: (raw) => {
+    const digits = onlyDigits(raw);
+
+    return { valid: digits.length === 11 && isValidCpf(digits), normalized: digits };
+  },
+  cnpj: (raw) => {
+    const digits = onlyDigits(raw);
+
+    return { valid: digits.length === 14 && isValidCnpj(digits), normalized: digits };
+  },
+  email: (raw) => {
+    const normalized = raw.trim().toLowerCase();
+
+    return { valid: z.email().safeParse(normalized).success, normalized };
+  },
+  phone: (raw) => {
+    const trimmed = raw.trim();
+    const valid = /^\+55\d{10,11}$/.test(trimmed);
+
+    return { valid, normalized: trimmed };
+  },
+  random: (raw) => {
+    const normalized = raw.trim().toLowerCase();
+
+    return { valid: z.uuid().safeParse(normalized).success, normalized };
+  },
+};
 
 export const coachProfileSchema = z.object({
   id: z.uuid(),
@@ -12,22 +79,77 @@ export const coachProfileSchema = z.object({
   specialties: z.array(muscleSchema),
   maxAthletes: z.number().int().positive().nullable(),
   activeAthleteCount: z.number().int().nonnegative(),
+  pixKey: z.string().nullable(),
+  pixKeyType: pixKeyTypeSchema.nullable(),
+  monthlyPriceCents: z.number().int().nonnegative().nullable(),
+  paymentNotes: z.string().nullable(),
   createdAt: z.date(),
 });
 
-export const updateCoachBodySchema = z.object({
-  displayName: z.string().min(2).max(80).optional(),
-  bio: z.string().max(2000).nullable().optional(),
-  cref: z.string().max(40).nullable().optional(),
-  specialties: z.array(muscleSchema).optional(),
-  maxAthletes: z.number().int().positive().nullable().optional(),
-  slug: z
-    .string()
-    .min(3)
-    .max(40)
-    .regex(/^[a-z0-9-]+$/, 'Slug accepts lowercase letters, numbers and hyphens only.')
-    .optional(),
-});
+export const updateCoachBodySchema = z
+  .object({
+    displayName: z.string().min(2).max(80).optional(),
+    bio: z.string().max(2000).nullable().optional(),
+    cref: z.string().max(40).nullable().optional(),
+    specialties: z.array(muscleSchema).optional(),
+    maxAthletes: z.number().int().positive().nullable().optional(),
+    slug: z
+      .string()
+      .min(3)
+      .max(40)
+      .regex(/^[a-z0-9-]+$/, 'Slug accepts lowercase letters, numbers and hyphens only.')
+      .optional(),
+    pixKey: z.string().min(1).max(140).nullable().optional(),
+    pixKeyType: pixKeyTypeSchema.nullable().optional(),
+    monthlyPriceCents: z.number().int().nonnegative().nullable().optional(),
+    paymentNotes: z.string().max(2000).nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.pixKey === undefined && data.pixKeyType === undefined) {
+      return;
+    }
+
+    if (data.pixKey === undefined || data.pixKeyType === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'pixKey and pixKeyType must be provided together.',
+        path: [data.pixKey === undefined ? 'pixKey' : 'pixKeyType'],
+      });
+
+      return;
+    }
+
+    if (data.pixKey === null && data.pixKeyType === null) {
+      return;
+    }
+
+    if (data.pixKey === null || data.pixKeyType === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'pixKey and pixKeyType must both be set or both be null.',
+        path: ['pixKey'],
+      });
+
+      return;
+    }
+
+    const { valid } = PIX_VALIDATORS[data.pixKeyType](data.pixKey);
+
+    if (!valid) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `pixKey is not a valid ${data.pixKeyType} key.`,
+        path: ['pixKey'],
+      });
+    }
+  })
+  .transform((data) => {
+    if (!data.pixKey || !data.pixKeyType) {
+      return data;
+    }
+
+    return { ...data, pixKey: PIX_VALIDATORS[data.pixKeyType](data.pixKey).normalized };
+  });
 
 export const publicCoachSchema = z.object({
   displayName: z.string(),

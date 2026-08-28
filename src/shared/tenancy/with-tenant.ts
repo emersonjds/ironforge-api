@@ -14,6 +14,11 @@ export function withTenant<T>(
   run: (tx: Transaction) => Promise<T>,
 ): Promise<T> {
   return db.transaction(async (tx) => {
+    // Dropping to ironforge_app is what makes the policies apply at all: the
+    // connected user owns the tables, and an owner is exempt from its own
+    // policies. LOCAL so it unwinds with the transaction and never leaks
+    // through a pooled connection.
+    await tx.execute(sql`set local role ironforge_app`);
     await tx.execute(sql`select set_config('app.current_coach_id', ${coachId}, true)`);
     return run(tx);
   });

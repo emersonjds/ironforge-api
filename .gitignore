@@ -8,3 +8,15 @@ coverage/
 .DS_Store
 .pnpm-store/
 drizzle/meta/_journal.json.bak
+
+
+# Regras de agente de IDE que não usamos (Cline, Cursor, Windsurf, OpenCode).
+# Geradas por ferramenta de estilo de resposta, não fazem parte do projeto.
+.clinerules/
+.cursor/
+.windsurf/
+.opencode/
+
+# Estado de ferramenta, não código do projeto
+.lagune/
+.github/copilot-instructions.md

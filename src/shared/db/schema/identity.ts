@@ -14,6 +14,7 @@ import {
   experienceEnum,
   goalEnum,
   muscleEnum,
+  pixKeyTypeEnum,
   relationStatusEnum,
   unitSystemEnum,
   videoPerformerPrefEnum,
@@ -27,6 +28,8 @@ export const users = pgTable(
     passwordHash: text('password_hash').notNull(),
     displayName: text('display_name').notNull(),
     avatarUrl: text('avatar_url'),
+    failedLoginAttempts: integer('failed_login_attempts').notNull().default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -44,6 +47,10 @@ export const coachProfiles = pgTable(
     cref: text('cref'),
     specialties: muscleEnum('specialties').array().notNull().default(sql`'{}'`),
     maxAthletes: integer('max_athletes'),
+    pixKey: text('pix_key'),
+    pixKeyType: pixKeyTypeEnum('pix_key_type'),
+    monthlyPriceCents: integer('monthly_price_cents'),
+    paymentNotes: text('payment_notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -56,7 +63,6 @@ export const athleteProfiles = pgTable(
     userId: uuid('user_id')
       .primaryKey()
       .references(() => users.id, { onDelete: 'restrict' }),
-    coachId: uuid('coach_id').references(() => coachProfiles.userId, { onDelete: 'restrict' }),
     goal: goalEnum('goal').notNull().default('hypertrophy'),
     experienceLevel: experienceEnum('experience_level').notNull().default('intermediate'),
     unitSystem: unitSystemEnum('unit_system').notNull().default('kg'),
@@ -67,7 +73,6 @@ export const athleteProfiles = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('athlete_profiles_coach_idx').on(table.coachId)],
 );
 
 export const coachAthleteRelations = pgTable(
@@ -87,6 +92,7 @@ export const coachAthleteRelations = pgTable(
   (table) => [
     uniqueIndex('coach_athlete_relations_pair_unique').on(table.coachId, table.athleteId),
     index('coach_athlete_relations_coach_idx').on(table.coachId),
+    index('coach_athlete_relations_athlete_idx').on(table.athleteId),
   ],
 );
 
@@ -128,6 +134,50 @@ export const refreshTokens = pgTable(
     uniqueIndex('refresh_tokens_hash_unique').on(table.tokenHash),
     index('refresh_tokens_family_idx').on(table.familyId),
   ],
+);
+
+export const passwordResetTokens = pgTable(
+  'password_reset_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    tokenHash: text('token_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('password_reset_tokens_hash_unique').on(table.tokenHash),
+    index('password_reset_tokens_user_idx').on(table.userId),
+  ],
+);
+
+/**
+ * Append-only. A stolen coach account can redirect every athlete's money by
+ * changing one string; without a trail nobody can say when it happened or how
+ * much was lost. Never updated, never deleted — only inserted and read.
+ */
+export const coachPaymentAudit = pgTable(
+  'coach_payment_audit',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    coachId: uuid('coach_id')
+      .notNull()
+      .references(() => coachProfiles.userId, { onDelete: 'restrict' }),
+    changedBy: uuid('changed_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    previousPixKey: text('previous_pix_key'),
+    previousPixKeyType: pixKeyTypeEnum('previous_pix_key_type'),
+    previousMonthlyPriceCents: integer('previous_monthly_price_cents'),
+    newPixKey: text('new_pix_key'),
+    newPixKeyType: pixKeyTypeEnum('new_pix_key_type'),
+    newMonthlyPriceCents: integer('new_monthly_price_cents'),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('coach_payment_audit_coach_idx').on(table.coachId, table.changedAt)],
 );
 
 export const usersRelations = relations(users, ({ one }) => ({
