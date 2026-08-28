@@ -1,18 +1,60 @@
 import { z } from 'zod';
 
-export const registerBodySchema = z.object({
-  email: z.email(),
-  password: z.string().min(8).max(128),
-  displayName: z.string().min(2).max(80),
-  profile: z.enum(['coach', 'athlete']),
-  slug: z
-    .string()
-    .min(3)
-    .max(40)
-    .regex(/^[a-z0-9-]+$/, 'Slug accepts lowercase letters, numbers and hyphens only.')
-    .optional(),
-  inviteToken: z.string().optional(),
-});
+const COMMON_PASSWORDS = new Set([
+  'password',
+  'password1',
+  '12345678',
+  '123456789',
+  'qwerty123',
+  'qwertyuiop',
+  'letmein123',
+  'iloveyou1',
+  'admin1234',
+  'welcome123',
+  'abc123456',
+  '1q2w3e4r5t',
+  'football1',
+  'baseball1',
+  'dragon123',
+  'monkey123',
+  'sunshine1',
+  'princess1',
+  'superman1',
+  'trustno1',
+  'starwars1',
+  'changeme1',
+]);
+
+export const registerBodySchema = z
+  .object({
+    email: z.email(),
+    password: z.string().min(10).max(128),
+    displayName: z.string().min(2).max(80),
+    profile: z.enum(['coach', 'athlete']),
+    slug: z
+      .string()
+      .min(3)
+      .max(40)
+      .regex(/^[a-z0-9-]+$/, 'Slug accepts lowercase letters, numbers and hyphens only.')
+      .optional(),
+    inviteToken: z.string().optional(),
+  })
+  .refine((data) => !COMMON_PASSWORDS.has(data.password.toLowerCase()), {
+    message: 'This password is too common. Choose something less predictable.',
+    path: ['password'],
+  })
+  .refine(
+    (data) => {
+      const localPart = data.email.split('@')[0]?.toLowerCase();
+
+      if (!localPart || localPart.length < 4) {
+        return true;
+      }
+
+      return !data.password.toLowerCase().includes(localPart);
+    },
+    { message: 'Password must not contain your email address.', path: ['password'] },
+  );
 
 export const loginBodySchema = z.object({
   email: z.email(),

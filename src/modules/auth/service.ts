@@ -12,6 +12,28 @@ import type { AuthenticatedUserView, LoginBody, RegisterBody } from './schema.js
 
 const DUMMY_PASSWORD_HASH = await hashPassword(randomBytes(32).toString('hex'));
 
+const UNIQUE_VIOLATION = '23505';
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_BASE_MINUTES = 1;
+const LOCKOUT_MAX_MINUTES = 30;
+
+function hasPostgresCode(error: unknown, code: string): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  const cause = error instanceof Error ? error.cause : undefined;
+
+  return hasPostgresCode(error, UNIQUE_VIOLATION) || hasPostgresCode(cause, UNIQUE_VIOLATION);
+}
+
+function lockoutDurationMs(failedAttempts: number): number {
+  const overage = failedAttempts - MAX_FAILED_LOGIN_ATTEMPTS;
+  const minutes = Math.min(LOCKOUT_BASE_MINUTES * 2 ** overage, LOCKOUT_MAX_MINUTES);
+
+  return minutes * 60_000;
+}
+
 type SignAccessToken = (payload: {
   sub: string;
   email: string;
@@ -69,14 +91,22 @@ export function createAuthService(deps: {
           throw new ConflictError('SLUG_ALREADY_TAKEN', 'This public page slug is already taken.');
         }
 
-        const user = await repository.createCoach({
-          email: body.email,
-          passwordHash,
-          displayName: body.displayName,
-          slug,
-        });
+        try {
+          const user = await repository.createCoach({
+            email: body.email,
+            passwordHash,
+            displayName: body.displayName,
+            slug,
+          });
 
-        return issueSession(user);
+          return issueSession(user);
+        } catch (error) {
+          if (isUniqueViolation(error)) {
+            throw new ConflictError('EMAIL_ALREADY_REGISTERED', 'This email is already registered.');
+          }
+
+          throw error;
+        }
       }
 
       const invite = body.inviteToken
@@ -121,17 +151,39 @@ export function createAuthService(deps: {
           throw new BadRequestError('INVALID_INVITE', 'Invite token is invalid or already used.');
         }
 
+        if (isUniqueViolation(error)) {
+          throw new ConflictError('EMAIL_ALREADY_REGISTERED', 'This email is already registered.');
+        }
+
         throw error;
       }
     },
 
     async login(body: LoginBody) {
       const user = await repository.findUserByEmail(body.email);
+
+      if (user?.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+        throw new UnauthorizedError(
+          'ACCOUNT_LOCKED',
+          'Too many failed attempts. Try again later.',
+        );
+      }
+
       const valid = await verifyPassword(user?.passwordHash ?? DUMMY_PASSWORD_HASH, body.password);
 
       if (!user || !valid) {
+        if (user) {
+          const attempts = await repository.incrementFailedAttempts(user.id);
+
+          if (attempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+            await repository.lockUntil(user.id, new Date(Date.now() + lockoutDurationMs(attempts)));
+          }
+        }
+
         throw new UnauthorizedError('INVALID_CREDENTIALS', 'Email or password is incorrect.');
       }
+
+      await repository.resetFailedAttempts(user.id);
 
       return issueSession(user);
     },

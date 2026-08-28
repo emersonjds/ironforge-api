@@ -38,7 +38,7 @@
                   },
                   "password": {
                     "type": "string",
-                    "minLength": 8,
+                    "minLength": 10,
                     "maxLength": 128
                   },
                   "displayName": {
@@ -289,6 +289,48 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests; slow down and retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "default": {},
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Too many requests; slow down and retry later."
+                }
+              }
+            }
           }
         }
       }
@@ -300,6 +342,7 @@
         "tags": [
           "auth"
         ],
+        "description": "An account locked out after repeated failed attempts fails with 401 ACCOUNT_LOCKED until the lockout expires.",
         "requestBody": {
           "required": true,
           "content": {
@@ -496,6 +539,48 @@
                   ],
                   "additionalProperties": false,
                   "description": "Payload failed schema validation."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests; slow down and retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "default": {},
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Too many requests; slow down and retry later."
                 }
               }
             }
@@ -701,6 +786,48 @@
                   ],
                   "additionalProperties": false,
                   "description": "Payload failed schema validation."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests; slow down and retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "default": {},
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Too many requests; slow down and retry later."
                 }
               }
             }
@@ -15299,6 +15426,7 @@
                   },
                   "contentType": {
                     "type": "string",
+                    "maxLength": 100,
                     "pattern": "^video\\/[a-z0-9.+-]+$"
                   },
                   "sizeBytes": {
@@ -16103,7 +16231,8 @@
                 "properties": {
                   "url": {
                     "type": "string",
-                    "minLength": 11
+                    "minLength": 11,
+                    "maxLength": 2048
                   },
                   "title": {
                     "type": "string",

@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authenticate } from '../../shared/auth/guard.js';
+import { callerRateLimiter, credentialRateLimiters } from '../../shared/http/auth-rate-limit.js';
 import { errorResponses } from '../../shared/http/openapi.js';
 import { createAuthRepository } from './repository.js';
 import { createEmailClient } from '../../shared/email/client.js';
@@ -42,6 +43,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/auth/register',
     {
+      preHandler: credentialRateLimiters(app),
       schema: {
         tags: ['auth'],
         operationId: 'registerUser',
@@ -49,7 +51,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         description:
           'An athlete profile may carry an invite token; an invalid, expired or mismatched token fails with 400, and a coach at their athlete limit fails with 409.',
         body: registerBodySchema,
-        response: { 201: authResponseSchema, ...errorResponses(400, 409, 422) },
+        response: { 201: authResponseSchema, ...errorResponses(400, 409, 422, 429) },
       },
     },
     async (request, reply) => {
@@ -62,12 +64,15 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/auth/login',
     {
+      preHandler: credentialRateLimiters(app),
       schema: {
         tags: ['auth'],
         operationId: 'loginUser',
         summary: 'Exchange credentials for tokens',
+        description:
+          'An account locked out after repeated failed attempts fails with 401 ACCOUNT_LOCKED until the lockout expires.',
         body: loginBodySchema,
-        response: { 200: authResponseSchema, ...errorResponses(401, 422) },
+        response: { 200: authResponseSchema, ...errorResponses(401, 422, 429) },
       },
     },
     async (request) => service.login(request.body),
@@ -76,6 +81,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/auth/refresh',
     {
+      preHandler: callerRateLimiter(app),
       schema: {
         tags: ['auth'],
         operationId: 'refreshSession',
@@ -83,7 +89,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         description:
           'Reusing an already-rotated token revokes the whole token family as a theft signal.',
         body: refreshBodySchema,
-        response: { 200: authResponseSchema, ...errorResponses(401, 422) },
+        response: { 200: authResponseSchema, ...errorResponses(401, 422, 429) },
       },
     },
     async (request) => service.refresh(request.body.refreshToken),
