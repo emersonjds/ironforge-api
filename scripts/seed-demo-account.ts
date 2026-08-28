@@ -8,6 +8,7 @@ import {
   assignedPlans,
   athleteInvites,
   athleteProfiles,
+  bodyMeasurements,
   coachAthleteRelations,
   coachProfiles,
   exercises,
@@ -783,6 +784,72 @@ async function seedHistory(athleteId: string, template: TemplateSpec, days: Plan
 
 const exerciseNameById = new Map<string, string>();
 
+const MEASUREMENT_INTERVAL_WEEKS = 4;
+
+/**
+ * Circumferences track bodyweight rather than being drawn independently, so the
+ * series a coach opens in the panel reads like one body over time instead of ten
+ * unrelated numbers.
+ */
+function measurementFor(spec: AthleteSpec, weightKg: number, rng: () => number) {
+  const scale = weightKg / 80;
+  const jitter = (spread: number) => (rng() - 0.5) * spread;
+  const bodyFatBase = spec.goal === 'cutting' ? 19 : spec.goal === 'strength' ? 14 : 16;
+
+  return {
+    weightKg: Number(weightKg.toFixed(1)),
+    bodyFatPercent: Number((bodyFatBase * (weightKg / spec.history!.startBodyweightKg) + jitter(0.6)).toFixed(1)),
+    chestCm: Number((100 * scale + jitter(1.5)).toFixed(1)),
+    waistCm: Number((82 * scale + jitter(1.2)).toFixed(1)),
+    hipCm: Number((98 * scale + jitter(1.2)).toFixed(1)),
+    rightArmCm: Number((36 * scale + jitter(0.8)).toFixed(1)),
+    leftArmCm: Number((35.5 * scale + jitter(0.8)).toFixed(1)),
+    rightThighCm: Number((58 * scale + jitter(1)).toFixed(1)),
+    leftThighCm: Number((57.5 * scale + jitter(1)).toFixed(1)),
+    calfCm: Number((38 * scale + jitter(0.6)).toFixed(1)),
+  };
+}
+
+async function seedMeasurements(coachId: string, athleteId: string, spec: AthleteSpec): Promise<number> {
+  const history = spec.history;
+
+  if (!history) {
+    return 0;
+  }
+
+  const [countRow] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(bodyMeasurements)
+    .where(eq(bodyMeasurements.athleteId, athleteId));
+
+  if ((countRow?.total ?? 0) > 0) {
+    return countRow!.total;
+  }
+
+  const rng = mulberry32(seedFromString(`${spec.email}:measurements`));
+  const rows = [];
+
+  for (let week = 0; week <= history.weeksCount; week += MEASUREMENT_INTERVAL_WEEKS) {
+    const measuredAt = new Date();
+    measuredAt.setDate(measuredAt.getDate() - (history.weeksCount - week) * 7);
+    measuredAt.setHours(7, 0, 0, 0);
+
+    const weightKg = history.startBodyweightKg + history.bodyweightWeeklyDeltaKg * week;
+
+    rows.push({
+      athleteId,
+      recordedBy: coachId,
+      measuredAt,
+      notes: week === 0 ? 'Avaliação inicial.' : null,
+      ...measurementFor(spec, weightKg, rng),
+    });
+  }
+
+  await db.insert(bodyMeasurements).values(rows);
+
+  return rows.length;
+}
+
 async function main() {
   const exerciseIdByName = await resolveExerciseIds();
 
@@ -801,7 +868,12 @@ async function main() {
 
   const { linked: demosLinked } = await linkPlatformDemos(db);
 
-  const summaries: { spec: AthleteSpec; sessionCount: number; setCount: number }[] = [];
+  const summaries: {
+    spec: AthleteSpec;
+    sessionCount: number;
+    setCount: number;
+    measurementCount: number;
+  }[] = [];
 
   for (const spec of ATHLETES) {
     const athleteUser = await seedAthlete(coachUser.id, spec);
@@ -818,9 +890,15 @@ async function main() {
       await seedAssignedPlan(coachUser.id, athleteUser.id, template, resolved.id, resolved.days, startDate);
 
       const result = await seedHistory(athleteUser.id, template, resolved.days, spec);
-      summaries.push({ spec, sessionCount: result.sessionCount, setCount: result.setCount });
+      const measurementCount = await seedMeasurements(coachUser.id, athleteUser.id, spec);
+      summaries.push({
+        spec,
+        sessionCount: result.sessionCount,
+        setCount: result.setCount,
+        measurementCount,
+      });
     } else {
-      summaries.push({ spec, sessionCount: 0, setCount: 0 });
+      summaries.push({ spec, sessionCount: 0, setCount: 0, measurementCount: 0 });
     }
   }
 
@@ -831,10 +909,10 @@ async function main() {
   console.log(`  coach:   personal@ironforge.test / ${PASSWORD}`);
   console.log('  athletes:');
 
-  for (const { spec, sessionCount } of summaries) {
+  for (const { spec, sessionCount, measurementCount } of summaries) {
     const planLabel = spec.templateKey ? TEMPLATES.find((t) => t.key === spec.templateKey)!.name : 'sem plano';
     console.log(
-      `    ${spec.email} / ${PASSWORD} — ${spec.displayName}, ${spec.relationStatus}, ${planLabel}, ${sessionCount} sessões`,
+      `    ${spec.email} / ${PASSWORD} — ${spec.displayName}, ${spec.relationStatus}, ${planLabel}, ${sessionCount} sessões, ${measurementCount} medidas`,
     );
   }
 
