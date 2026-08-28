@@ -61,7 +61,9 @@ export function createStorage(env: Env): Storage | null {
           ContentType: contentType,
           ContentLength: contentLength,
         }),
-        { expiresIn: expiresInSeconds },
+        // Without this the signature omits content-type, and MinIO and S3
+        // reject a PUT whose header does not match what was signed.
+        { expiresIn: expiresInSeconds, signableHeaders: new Set(['content-type']) },
       );
     },
 
