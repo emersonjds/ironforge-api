@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   experienceSchema,
   goalSchema,
+  pixKeyTypeSchema,
   relationStatusSchema,
   unitSystemSchema,
 } from '../../shared/domain/enums.js';
@@ -56,7 +57,16 @@ export const pendingInviteSchema = z.object({
 
 export const inviteParamsSchema = z.object({ id: z.uuid() });
 
+export const coachPaymentSchema = z.object({
+  coachDisplayName: z.string(),
+  pixKey: z.string().nullable(),
+  pixKeyType: pixKeyTypeSchema.nullable(),
+  monthlyPriceCents: z.number().int().nonnegative().nullable(),
+  paymentNotes: z.string().nullable(),
+});
+
 export type AthleteListQuery = z.infer<typeof athleteListQuerySchema>;
 export type UpdateAthleteBody = z.infer<typeof updateAthleteBodySchema>;
 export type CreateInviteBody = z.infer<typeof createInviteBodySchema>;
 export type AthleteView = z.infer<typeof athleteSchema>;
+export type CoachPaymentView = z.infer<typeof coachPaymentSchema>;

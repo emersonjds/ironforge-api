@@ -1,22 +1,33 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { authenticate, requireCoach } from '../../shared/auth/guard.js';
+import { authenticate, requireAthlete, requireCoach } from '../../shared/auth/guard.js';
 import { errorResponses } from '../../shared/http/openapi.js';
 import { createAthleteRepository } from './repository.js';
 import {
   athleteListQuerySchema,
   athleteParamsSchema,
   athleteSchema,
+  coachPaymentSchema,
   createInviteBodySchema,
   inviteParamsSchema,
   inviteResponseSchema,
   pendingInviteSchema,
   updateAthleteBodySchema,
 } from './schema.js';
+import { createEmailClient } from '../../shared/email/client.js';
+import { athleteInvite } from '../../shared/email/templates.js';
 import { createAthleteService } from './service.js';
 
 export const athletesRoutes: FastifyPluginAsyncZod = async (app) => {
-  const service = createAthleteService({ db: app.db, repository: createAthleteRepository() });
+  const email = createEmailClient(app.env);
+  const service = createAthleteService({
+    db: app.db,
+    repository: createAthleteRepository(),
+    mailer: {
+      sendInvite: (params) => email.send(athleteInvite(params)),
+    },
+    onMailError: (error) => app.log.error({ err: error }, 'invite email failed'),
+  });
 
   app.get(
     '/athletes',
@@ -87,6 +98,21 @@ export const athletesRoutes: FastifyPluginAsyncZod = async (app) => {
 
       return reply.status(204).send(null);
     },
+  );
+
+  app.get(
+    '/athletes/me/coach-payment',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'getCoachPayment',
+        summary: "Get the authenticated athlete's coach payment details (manual Pix)",
+        security: [{ bearerAuth: [] }],
+        response: { 200: coachPaymentSchema, ...errorResponses(401, 403, 404) },
+      },
+    },
+    async (request) => service.getCoachPayment(requireAthlete(request)),
   );
 
   app.get(
