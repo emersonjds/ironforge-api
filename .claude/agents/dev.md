@@ -1,7 +1,7 @@
 ---
 name: dev
 description: Implementador de módulo do backend. Use para criar ou alterar um vertical slice completo (route, service, repository, schema) e a regra de negócio dentro dele. É o agente padrão de implementação — chame-o para "adicione o endpoint X", "implemente a regra Y", "refatore o módulo Z".
-model: opus
+model: sonnet
 tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 

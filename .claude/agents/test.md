@@ -1,7 +1,7 @@
 ---
 name: test
 description: Especialista em testes de integração do backend. Use para escrever a suíte de um módulo, cobrir uma regra de negócio, investigar teste intermitente, ou avaliar se a cobertura existente realmente prova o que promete. Chame antes de considerar qualquer feature pronta.
-model: opus
+model: sonnet
 tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 
