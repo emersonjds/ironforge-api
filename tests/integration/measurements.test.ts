@@ -320,6 +320,117 @@ describe('measurements', () => {
     expect(response.statusCode).toBe(422);
   });
 
+  it('lists the photos of a measurement for both the coach and the owning athlete', async () => {
+    const coach = await registerCoach(app);
+    const athlete = await registerAthlete(app);
+    const otherAthlete = await registerAthlete(app, { email: 'photo-list-outsider@ironforge.test' });
+    await linkCoachAthlete(coach.user.coachId, athlete.user.athleteId);
+
+    const created = await app.inject({
+      method: 'POST',
+      url: `/athletes/${athlete.user.athleteId}/measurements`,
+      headers: bearer(coach.accessToken),
+      payload: measurementPayload(),
+    });
+    const measurementId = created.json().id;
+
+    for (const angle of ['front', 'back', 'side']) {
+      const upload = await app.inject({
+        method: 'POST',
+        url: `/measurements/${measurementId}/photos/uploads`,
+        headers: bearer(coach.accessToken),
+        payload: {
+          angle,
+          takenAt: new Date().toISOString(),
+          contentType: 'image/jpeg',
+          sizeBytes: 1024,
+        },
+      });
+      expect(upload.statusCode).toBe(201);
+    }
+
+    const asCoach = await app.inject({
+      method: 'GET',
+      url: `/measurements/${measurementId}/photos`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(asCoach.statusCode).toBe(200);
+    expect(asCoach.json()).toHaveLength(3);
+    // The angle column is a Postgres enum, so it sorts in declaration order —
+    // front, back, side — which is also the order a coach reads them in.
+    expect(asCoach.json().map((photo: { angle: string }) => photo.angle)).toEqual([
+      'front',
+      'back',
+      'side',
+    ]);
+    expect(asCoach.json()[0]).not.toHaveProperty('storageKey');
+
+    const asOwner = await app.inject({
+      method: 'GET',
+      url: `/measurements/${measurementId}/photos`,
+      headers: bearer(athlete.accessToken),
+    });
+
+    expect(asOwner.statusCode).toBe(200);
+    expect(asOwner.json()).toHaveLength(3);
+
+    const asOutsider = await app.inject({
+      method: 'GET',
+      url: `/measurements/${measurementId}/photos`,
+      headers: bearer(otherAthlete.accessToken),
+    });
+
+    expect(asOutsider.statusCode).toBe(404);
+    expect(asOutsider.json().error.code).toBe('MEASUREMENT_NOT_FOUND');
+  });
+
+  it('lists a photo without a read url while its upload is still pending', async () => {
+    const coach = await registerCoach(app);
+    const athlete = await registerAthlete(app);
+    await linkCoachAthlete(coach.user.coachId, athlete.user.athleteId);
+
+    const created = await app.inject({
+      method: 'POST',
+      url: `/athletes/${athlete.user.athleteId}/measurements`,
+      headers: bearer(coach.accessToken),
+      payload: measurementPayload(),
+    });
+
+    await app.inject({
+      method: 'POST',
+      url: `/measurements/${created.json().id}/photos/uploads`,
+      headers: bearer(coach.accessToken),
+      payload: {
+        angle: 'front',
+        takenAt: new Date().toISOString(),
+        contentType: 'image/jpeg',
+        sizeBytes: 1024,
+      },
+    });
+
+    const listed = await app.inject({
+      method: 'GET',
+      url: `/measurements/${created.json().id}/photos`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(listed.statusCode).toBe(200);
+    expect(listed.json()[0]).toMatchObject({ status: 'pending', url: null });
+  });
+
+  it('answers 404 when listing photos of a measurement that does not exist', async () => {
+    const coach = await registerCoach(app);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/measurements/00000000-0000-4000-8000-000000000000/photos',
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
+
   it('runs the full photo flow against real object storage without ever leaking the storage key', async () => {
     const coach = await registerCoach(app);
     const athlete = await registerAthlete(app);
