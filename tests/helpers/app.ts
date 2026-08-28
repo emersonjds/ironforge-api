@@ -70,7 +70,7 @@ export async function registerCoach(
   return response.json() as {
     accessToken: string;
     refreshToken: string;
-    user: { id: string; coachId: string };
+    user: { id: string; email: string; coachId: string };
   };
 }
 
