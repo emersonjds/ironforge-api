@@ -4,7 +4,7 @@ import type { PlanDay } from '../../shared/domain/plan.js';
 import { BadRequestError, NotFoundError } from '../../shared/http/errors.js';
 import { withTenant } from '../../shared/tenancy/with-tenant.js';
 import type { PlanTemplateService } from '../plan-templates/service.js';
-import type { AssignmentsRepository, NewAssignedPlanInput } from './repository.js';
+import type { AssignedPlanRecord, AssignmentsRepository, NewAssignedPlanInput } from './repository.js';
 import type {
   AssignPlanBody,
   BulkAssignPlanBody,
@@ -13,6 +13,33 @@ import type {
 } from './schema.js';
 
 const MAX_BULK_ATHLETES = 200;
+const MS_PER_DAY = 86_400_000;
+
+function currentWeekNumber(startDate: string, now: Date = new Date()): number {
+  const start = new Date(`${startDate}T00:00:00Z`);
+  const elapsedDays = Math.floor((now.getTime() - start.getTime()) / MS_PER_DAY);
+
+  return Math.max(1, Math.floor(elapsedDays / 7) + 1);
+}
+
+/**
+ * `weekVisibility` is a coach-facing gate on future-week progression notes, not a filter on
+ * `days` — the assignment stores a single repeating weekly template shared by every week, so
+ * there is nothing week-specific in `days` to hold back.
+ */
+function applyWeekVisibility<T extends AssignedPlanRecord>(assignment: T): T {
+  if (assignment.weekVisibility === 'all') {
+    return assignment;
+  }
+
+  const current = currentWeekNumber(assignment.startDate);
+  const maxVisibleWeek = assignment.weekVisibility === 'current_only' ? current : current + 1;
+
+  return {
+    ...assignment,
+    weekConfigs: assignment.weekConfigs.filter((config) => config.weekNumber <= maxVisibleWeek),
+  };
+}
 
 export function createAssignmentsService(deps: {
   db: Database;
@@ -114,7 +141,7 @@ export function createAssignmentsService(deps: {
     async listForAthlete(athleteId: string, query: ListAssignmentsQuery) {
       const { items, total } = await repository.findManyForAthlete(db, athleteId, query);
 
-      return { items, total, limit: query.limit, offset: query.offset };
+      return { items: items.map(applyWeekVisibility), total, limit: query.limit, offset: query.offset };
     },
 
     async getByIdForCoach(coachId: string, id: string) {
@@ -136,7 +163,7 @@ export function createAssignmentsService(deps: {
         throw new NotFoundError('ASSIGNMENT_NOT_FOUND', 'Assignment not found.');
       }
 
-      return row;
+      return applyWeekVisibility(row);
     },
 
     async update(coachId: string, id: string, body: UpdateAssignmentBody) {

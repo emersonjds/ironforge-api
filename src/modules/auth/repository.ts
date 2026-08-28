@@ -237,6 +237,27 @@ export function createAuthRepository(db: Database) {
         .set({ revokedAt: new Date() })
         .where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
     },
+
+    async incrementFailedAttempts(userId: string): Promise<number> {
+      const [row] = await db
+        .update(users)
+        .set({ failedLoginAttempts: sql`${users.failedLoginAttempts} + 1` })
+        .where(eq(users.id, userId))
+        .returning({ failedLoginAttempts: users.failedLoginAttempts });
+
+      return row!.failedLoginAttempts;
+    },
+
+    async lockUntil(userId: string, until: Date) {
+      await db.update(users).set({ lockedUntil: until }).where(eq(users.id, userId));
+    },
+
+    async resetFailedAttempts(userId: string) {
+      await db
+        .update(users)
+        .set({ failedLoginAttempts: 0, lockedUntil: null })
+        .where(eq(users.id, userId));
+    },
   };
 }
 
