@@ -526,7 +526,6 @@ async function seedAthlete(coachId: string, spec: AthleteSpec) {
     .insert(athleteProfiles)
     .values({
       userId: athleteUser.id,
-      coachId,
       goal: spec.goal,
       experienceLevel: spec.experienceLevel,
       restrictions: spec.restrictions,
@@ -535,7 +534,6 @@ async function seedAthlete(coachId: string, spec: AthleteSpec) {
     .onConflictDoUpdate({
       target: athleteProfiles.userId,
       set: {
-        coachId,
         goal: spec.goal,
         experienceLevel: spec.experienceLevel,
         restrictions: spec.restrictions,
