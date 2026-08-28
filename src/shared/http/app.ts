@@ -4,7 +4,7 @@ import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import Fastify, { type FastifyError } from 'fastify';
+import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
   jsonSchemaTransform,
@@ -26,16 +26,44 @@ declare module 'fastify' {
   }
 }
 
+const JWT_ISSUER = 'ironforge-api';
+const JWT_AUDIENCE = 'ironforge-clients';
+
+/**
+ * Driver errors carry `.query` and `.parameters`, and pino's default `err`
+ * serializer copies every own property — which puts pix keys, password hashes
+ * and body weights straight into the log sink.
+ */
+export function serializeError(error: Error) {
+  const err = error as FastifyError;
+
+  return {
+    type: err.name,
+    message: err.message,
+    code: err.code ?? '',
+    statusCode: err.statusCode ?? 0,
+    stack: err.stack ?? '',
+  };
+}
+
 export async function buildApp({ env, db }: AppDeps) {
-  const app = Fastify({
+  const options: FastifyServerOptions = {
+    trustProxy: env.TRUSTED_PROXIES === '' ? false : env.TRUSTED_PROXIES,
     logger:
       env.NODE_ENV === 'test'
         ? false
         : {
             level: env.LOG_LEVEL,
+            serializers: { err: serializeError },
+            redact: {
+              paths: ['req.headers.authorization', 'req.headers.cookie'],
+              censor: '[redacted]',
+            },
             transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty' } : undefined,
           },
-  }).withTypeProvider<ZodTypeProvider>();
+  };
+
+  const app = Fastify(options).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -48,8 +76,21 @@ export async function buildApp({ env, db }: AppDeps) {
   await app.register(rateLimit, {
     max: env.NODE_ENV === 'test' ? Number.MAX_SAFE_INTEGER : 200,
     timeWindow: '1 minute',
+    // Runs after each route's own auth hook so an authenticated caller is throttled by
+    // token identity, not by the shared edge IP many callers can sit behind.
+    hook: 'preHandler',
+    keyGenerator: (request) => request.user?.sub ?? request.ip,
   });
-  await app.register(jwt, { secret: env.JWT_SECRET, sign: { expiresIn: env.ACCESS_TOKEN_TTL } });
+  await app.register(jwt, {
+    secret: env.JWT_SECRET,
+    sign: { expiresIn: env.ACCESS_TOKEN_TTL, iss: JWT_ISSUER, aud: JWT_AUDIENCE },
+    verify: {
+      algorithms: ['HS256'],
+      requiredClaims: ['exp'],
+      allowedIss: JWT_ISSUER,
+      allowedAud: JWT_AUDIENCE,
+    },
+  });
 
   await app.register(swagger, {
     openapi: {
@@ -69,7 +110,7 @@ export async function buildApp({ env, db }: AppDeps) {
       tags: [
         { name: 'auth', description: 'Registration, login and token lifecycle. Shared by the coach panel and the athlete app.' },
         { name: 'coaches', description: "The coach's own profile and public page. Coach panel only, except the public-by-slug lookup." },
-        { name: 'athletes', description: "A coach's roster and athlete invites. Coach panel only." },
+        { name: 'athletes', description: "A coach's roster and athlete invites, plus the athlete's own coach payment details." },
         { name: 'exercises', description: 'The exercise catalog, global and coach-owned. Shared by the coach panel and the athlete app.' },
         { name: 'plan-templates', description: 'Reusable training plan templates authored by a coach. Coach panel only.' },
         { name: 'assignments', description: 'Plan templates assigned to athletes as frozen snapshots. Shared: coaches manage them, athletes read their own.' },
@@ -126,7 +167,17 @@ export async function buildApp({ env, db }: AppDeps) {
       });
     }
 
-    request.log.error({ err: error }, 'unhandled error');
+    request.log.error(
+      {
+        err: {
+          name: fastifyError.name,
+          message: fastifyError.message,
+          stack: fastifyError.stack,
+          code: fastifyError.code,
+        },
+      },
+      'unhandled error',
+    );
 
     return reply.status(500).send({
       error: { code: 'INTERNAL_ERROR', message: 'Unexpected server error.', details: {} },

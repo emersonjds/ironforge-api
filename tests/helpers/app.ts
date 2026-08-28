@@ -10,12 +10,12 @@ import { TEST_ENV, databaseUrlFor, provisionDatabaseFor } from './env.js';
  * wipe rows another file is mid-test on, which surfaces as foreign keys pointing
  * at users that vanished.
  */
-export async function createTestApp() {
+export async function createTestApp(envOverrides: Partial<NodeJS.ProcessEnv> = {}) {
   const suite = suiteNameFromPath(expect.getState().testPath);
 
   await provisionDatabaseFor(suite);
 
-  const env = loadEnv({ ...TEST_ENV, DATABASE_URL: databaseUrlFor(suite) });
+  const env = loadEnv({ ...TEST_ENV, ...envOverrides, DATABASE_URL: databaseUrlFor(suite) });
   const { db, client } = createDatabase(env.DATABASE_URL, 5);
   const app = await buildApp({ env, db });
 
@@ -70,7 +70,7 @@ export async function registerCoach(
   return response.json() as {
     accessToken: string;
     refreshToken: string;
-    user: { id: string; coachId: string };
+    user: { id: string; email: string; coachId: string };
   };
 }
 

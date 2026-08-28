@@ -8,8 +8,22 @@ import type { AthleteListQuery, CreateInviteBody, UpdateAthleteBody } from './sc
 
 const INVITE_TTL_DAYS = 7;
 
-export function createAthleteService(deps: { db: Database; repository: AthleteRepository }) {
-  const { db, repository } = deps;
+export interface InviteMailer {
+  sendInvite: (params: {
+    to: string;
+    coachName: string;
+    deepLink: string;
+    expiresAt: Date;
+  }) => Promise<void>;
+}
+
+export function createAthleteService(deps: {
+  db: Database;
+  repository: AthleteRepository;
+  mailer?: InviteMailer;
+  onMailError?: (error: unknown) => void;
+}) {
+  const { db, repository, mailer, onMailError } = deps;
 
   async function requireAthlete(
     tx: Transaction,
@@ -71,14 +85,41 @@ export function createAthleteService(deps: { db: Database; repository: AthleteRe
           expiresAt: new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
         });
 
+        const deepLink = `ironforge://invite/${token}`;
+
+        if (mailer && invite.email) {
+          const coachName = await repository.findDisplayName(tx, coachId);
+
+          // The link is always returned so the coach can send it by hand.
+          // A provider outage must not fail invite creation.
+          void mailer
+            .sendInvite({
+              to: invite.email,
+              coachName: coachName ?? 'Seu personal',
+              deepLink,
+              expiresAt: invite.expiresAt,
+            })
+            .catch((error: unknown) => onMailError?.(error));
+        }
+
         return {
           id: invite.id,
           token,
-          deepLink: `ironforge://invite/${token}`,
+          deepLink,
           email: invite.email,
           expiresAt: invite.expiresAt,
         };
       });
+    },
+
+    async getCoachPayment(athleteId: string) {
+      const payment = await repository.findActiveCoachPayment(db, athleteId);
+
+      if (!payment) {
+        throw new NotFoundError('COACH_NOT_FOUND', 'No active coach found for this athlete.');
+      }
+
+      return payment;
     },
 
     listInvites(coachId: string) {

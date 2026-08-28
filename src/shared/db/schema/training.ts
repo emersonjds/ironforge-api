@@ -93,5 +93,6 @@ export const loadHistoryEntries = pgTable(
       table.exerciseId,
       table.performedAt,
     ),
+    index('load_history_athlete_performed_idx').on(table.athleteId, table.performedAt),
   ],
 );
