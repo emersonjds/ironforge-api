@@ -109,7 +109,7 @@ describe('training tables row level security', () => {
       insert into users (id, email, password_hash, display_name)
       values (${athlete}, 'training-athlete@ironforge.test', 'x', 'training-athlete')
     `;
-    await owner`insert into athlete_profiles (user_id, coach_id) values (${athlete}, ${coachA})`;
+    await owner`insert into athlete_profiles (user_id) values (${athlete})`;
     await owner`
       insert into coach_athlete_relations (coach_id, athlete_id, status) values (${coachA}, ${athlete}, 'active')
     `;
@@ -209,14 +209,14 @@ describe('orphan row policies', () => {
       insert into users (id, email, password_hash, display_name)
       values (${athlete}, 'orphan-athlete@ironforge.test', 'x', 'orphan-athlete')
     `;
-    await owner`insert into athlete_profiles (user_id, coach_id) values (${athlete}, null)`;
+    await owner`insert into athlete_profiles (user_id) values (${athlete})`;
     await owner`
       insert into assigned_plans (athlete_id, coach_id, name, weeks, start_date)
       values (${athlete}, null, 'Orphan Plan', 4, '2026-01-01')
     `;
   });
 
-  it('hides an orphaned (null coach_id) athlete profile from every tenant', async () => {
+  it('hides an athlete with no coaching relation from every tenant', async () => {
     const rowsA = await asAppRole(coachA, (tx) => tx`select user_id from athlete_profiles`);
     const rowsB = await asAppRole(coachB, (tx) => tx`select user_id from athlete_profiles`);
 
@@ -230,14 +230,6 @@ describe('orphan row policies', () => {
 
     expect(rowsA).toHaveLength(0);
     expect(rowsB).toHaveLength(0);
-  });
-
-  it('refuses to null out coach_id on an athlete profile', async () => {
-    await owner`update athlete_profiles set coach_id = ${coachA} where user_id = ${athlete}`;
-
-    await expect(
-      asAppRole(coachA, (tx) => tx`update athlete_profiles set coach_id = null where user_id = ${athlete}`),
-    ).rejects.toThrow(/row-level security/i);
   });
 
   it('refuses to null out coach_id on an assigned plan', async () => {
