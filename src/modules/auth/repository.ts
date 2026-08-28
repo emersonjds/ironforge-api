@@ -127,7 +127,7 @@ export function createAuthRepository(db: Database) {
           })
           .returning();
 
-        await tx.insert(athleteProfiles).values({ userId: user!.id, coachId: input.coachId });
+        await tx.insert(athleteProfiles).values({ userId: user!.id });
 
         if (input.coachId) {
           await tx

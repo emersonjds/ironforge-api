@@ -21,7 +21,7 @@ beforeEach(async () => {
       (${COACH_A}::uuid, 'coach-a'), (${COACH_B}::uuid, 'coach-b')
   `);
   await db.execute(sql`
-    insert into athlete_profiles (user_id, coach_id) values (${ATHLETE_A}::uuid, ${COACH_A}::uuid)
+    insert into athlete_profiles (user_id) values (${ATHLETE_A}::uuid)
   `);
   await db.execute(sql`
     insert into coach_athlete_relations (coach_id, athlete_id, status)
