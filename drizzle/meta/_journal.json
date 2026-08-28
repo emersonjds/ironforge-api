@@ -99,6 +99,13 @@
       "when": 1787876632836,
       "tag": "0013_force_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1787876633836,
+      "tag": "0014_drop_denormalized_athlete_coach",
+      "breakpoints": true
     }
   ]
 }
