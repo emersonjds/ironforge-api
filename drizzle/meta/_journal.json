@@ -127,6 +127,20 @@
       "when": 1788210024889,
       "tag": "0017_notifications_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1788220432002,
+      "tag": "0018_pink_toxin",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1788220432003,
+      "tag": "0019_diets_rls",
+      "breakpoints": true
     }
   ]
 }
