@@ -1,6 +1,7 @@
 import { pgEnum } from 'drizzle-orm/pg-core';
 import {
   ASSIGNED_PLAN_STATUSES,
+  ATHLETE_GENDERS,
   EQUIPMENT,
   EXPERIENCE_LEVELS,
   GOALS,
@@ -8,6 +9,7 @@ import {
   MOVEMENT_PATTERNS,
   MUSCLES,
   MUSCLE_EMPHASES,
+  NOTIFICATION_TYPES,
   PERFORMER_GENDERS,
   PHOTO_ANGLES,
   PHOTO_UPLOAD_STATUSES,
@@ -29,6 +31,7 @@ export const muscleEmphasisEnum = pgEnum('muscle_emphasis', MUSCLE_EMPHASES);
 export const experienceEnum = pgEnum('experience', EXPERIENCE_LEVELS);
 export const goalEnum = pgEnum('goal', GOALS);
 export const unitSystemEnum = pgEnum('unit_system', UNIT_SYSTEMS);
+export const athleteGenderEnum = pgEnum('athlete_gender', ATHLETE_GENDERS);
 export const videoPerformerPrefEnum = pgEnum('video_performer_pref', VIDEO_PERFORMER_PREFS);
 export const relationStatusEnum = pgEnum('relation_status', RELATION_STATUSES);
 export const assignedPlanStatusEnum = pgEnum('assigned_plan_status', ASSIGNED_PLAN_STATUSES);
@@ -40,3 +43,4 @@ export const videoStatusEnum = pgEnum('video_status', VIDEO_STATUSES);
 export const pixKeyTypeEnum = pgEnum('pix_key_type', PIX_KEY_TYPES);
 export const photoAngleEnum = pgEnum('photo_angle', PHOTO_ANGLES);
 export const photoUploadStatusEnum = pgEnum('photo_upload_status', PHOTO_UPLOAD_STATUSES);
+export const notificationTypeEnum = pgEnum('notification_type', NOTIFICATION_TYPES);

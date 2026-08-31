@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import {
+  athleteGenderSchema,
   experienceSchema,
   goalSchema,
   pixKeyTypeSchema,
   relationStatusSchema,
   unitSystemSchema,
+  videoPerformerPrefSchema,
 } from '../../shared/domain/enums.js';
 
 export const athleteListQuerySchema = z.object({
@@ -57,6 +59,20 @@ export const pendingInviteSchema = z.object({
 
 export const inviteParamsSchema = z.object({ id: z.uuid() });
 
+export const athleteMeSchema = z.object({
+  goal: goalSchema,
+  experienceLevel: experienceSchema,
+  unitSystem: unitSystemSchema,
+  gender: athleteGenderSchema.nullable(),
+  videoPerformerPref: videoPerformerPrefSchema,
+  onboardingCompleted: z.boolean(),
+});
+
+export const updateAthleteMeBodySchema = z.object({
+  gender: athleteGenderSchema.optional(),
+  videoPerformerPref: videoPerformerPrefSchema.optional(),
+});
+
 export const coachPaymentSchema = z.object({
   coachDisplayName: z.string(),
   pixKey: z.string().nullable(),
@@ -70,3 +86,5 @@ export type UpdateAthleteBody = z.infer<typeof updateAthleteBodySchema>;
 export type CreateInviteBody = z.infer<typeof createInviteBodySchema>;
 export type AthleteView = z.infer<typeof athleteSchema>;
 export type CoachPaymentView = z.infer<typeof coachPaymentSchema>;
+export type AthleteMeView = z.infer<typeof athleteMeSchema>;
+export type UpdateAthleteMeBody = z.infer<typeof updateAthleteMeBodySchema>;

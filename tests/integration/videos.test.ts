@@ -518,6 +518,100 @@ describe('videos', () => {
     expect(response.statusCode).toBe(401);
   });
 
+  it("resolves the demo gender filter from the athlete's own preference", async () => {
+    const coach = await registerCoach(app);
+    const exerciseId = await seedGlobalExercise();
+    const schema = await import('../../src/shared/db/schema/index.js');
+
+    const [maleVideo] = await db
+      .insert(schema.videos)
+      .values({ coachId: null, source: 'youtube', title: 'Male demo', status: 'ready', youtubeVideoId: 'rT7DgCr-3pg', performerGender: 'male' })
+      .returning({ id: schema.videos.id });
+    const [femaleVideo] = await db
+      .insert(schema.videos)
+      .values({ coachId: null, source: 'youtube', title: 'Female demo', status: 'ready', youtubeVideoId: 'vcBig73ojpE', performerGender: 'female' })
+      .returning({ id: schema.videos.id });
+    const [neutralVideo] = await db
+      .insert(schema.videos)
+      .values({ coachId: null, source: 'youtube', title: 'Neutral demo', status: 'ready', youtubeVideoId: 'XSza8hVTlmM', performerGender: 'all' })
+      .returning({ id: schema.videos.id });
+
+    await db.insert(schema.exerciseDemos).values([
+      { exerciseId, videoId: maleVideo!.id },
+      { exerciseId, videoId: femaleVideo!.id },
+      { exerciseId, videoId: neutralVideo!.id },
+    ]);
+
+    const invite = await app.inject({
+      method: 'POST',
+      url: '/athletes/invites',
+      headers: bearer(coach.accessToken),
+      payload: {},
+    });
+    const athlete = await registerAthlete(app, {
+      email: 'pref-athlete@ironforge.test',
+      inviteToken: invite.json().token,
+    });
+
+    await app.inject({
+      method: 'PATCH',
+      url: '/athletes/me',
+      headers: bearer(athlete.accessToken),
+      payload: { gender: 'female', videoPerformerPref: 'same' },
+    });
+
+    const filtered = await app.inject({
+      method: 'GET',
+      url: `/exercises/${exerciseId}/demos`,
+      headers: bearer(athlete.accessToken),
+    });
+    const filteredTitles = filtered.json().map((demo: { title: string }) => demo.title).sort();
+
+    expect(filteredTitles).toEqual(['Female demo', 'Neutral demo']);
+
+    const explicit = await app.inject({
+      method: 'GET',
+      url: `/exercises/${exerciseId}/demos?performerGender=male`,
+      headers: bearer(athlete.accessToken),
+    });
+    const explicitTitles = explicit.json().map((demo: { title: string }) => demo.title).sort();
+    expect(explicitTitles).toEqual(['Male demo', 'Neutral demo']);
+
+    await app.inject({
+      method: 'PATCH',
+      url: '/athletes/me',
+      headers: bearer(athlete.accessToken),
+      payload: { videoPerformerPref: 'any' },
+    });
+
+    const anyPref = await app.inject({
+      method: 'GET',
+      url: `/exercises/${exerciseId}/demos`,
+      headers: bearer(athlete.accessToken),
+    });
+    expect(anyPref.json()).toHaveLength(3);
+  });
+
+  it("does not filter by gender for a coach viewer", async () => {
+    const coach = await registerCoach(app);
+    const exerciseId = await seedGlobalExercise();
+    const schema = await import('../../src/shared/db/schema/index.js');
+
+    await db
+      .insert(schema.videos)
+      .values({ coachId: null, source: 'youtube', title: 'Male demo', status: 'ready', youtubeVideoId: 'rT7DgCr-3pg', performerGender: 'male' })
+      .returning({ id: schema.videos.id })
+      .then(([row]) => db.insert(schema.exerciseDemos).values({ exerciseId, videoId: row!.id }));
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/exercises/${exerciseId}/demos`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(response.json()).toHaveLength(1);
+  });
+
   it('returns 404 for demos of an exercise that does not exist', async () => {
     const coach = await registerCoach(app);
 

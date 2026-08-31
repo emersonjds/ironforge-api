@@ -1,9 +1,43 @@
 import { and, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
 import { exercises } from '../../shared/db/schema/index.js';
+import { GLOBAL_EXERCISES } from './seed.js';
 import type { CreateExerciseBody, ListExercisesQuery, UpdateExerciseBody } from './schema.js';
 
 export type ExerciseRecord = typeof exercises.$inferSelect;
+
+export async function seedGlobalExercises(db: Database) {
+  for (const { baseExerciseName: _baseExerciseName, ...exercise } of GLOBAL_EXERCISES) {
+    const [existing] = await db
+      .select({ id: exercises.id })
+      .from(exercises)
+      .where(and(eq(exercises.name, exercise.name), isNull(exercises.ownerCoachId)))
+      .limit(1);
+
+    if (existing) {
+      await db.update(exercises).set(exercise).where(eq(exercises.id, existing.id));
+    } else {
+      await db.insert(exercises).values(exercise);
+    }
+  }
+
+  for (const { name, baseExerciseName } of GLOBAL_EXERCISES) {
+    if (!baseExerciseName) continue;
+
+    const [base] = await db
+      .select({ id: exercises.id })
+      .from(exercises)
+      .where(and(eq(exercises.name, baseExerciseName), isNull(exercises.ownerCoachId)))
+      .limit(1);
+
+    if (!base) continue;
+
+    await db
+      .update(exercises)
+      .set({ baseExerciseId: base.id })
+      .where(and(eq(exercises.name, name), isNull(exercises.ownerCoachId)));
+  }
+}
 
 export function createExercisesRepository(db: Database) {
   return {
@@ -29,6 +63,10 @@ export function createExercisesRepository(db: Database) {
 
       if (query.difficultyLevel) {
         conditions.push(eq(exercises.difficultyLevel, query.difficultyLevel));
+      }
+
+      if (query.baseExerciseId) {
+        conditions.push(eq(exercises.baseExerciseId, query.baseExerciseId));
       }
 
       if (query.search) {
