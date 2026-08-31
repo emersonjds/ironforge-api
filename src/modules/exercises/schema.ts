@@ -33,6 +33,7 @@ export const listExercisesQuerySchema = z.object({
   equipment: equipmentSchema.optional(),
   movementPattern: movementPatternSchema.optional(),
   difficultyLevel: experienceSchema.optional(),
+  baseExerciseId: z.uuid().optional(),
   search: z.string().min(1).optional(),
   limit: z.coerce.number().int().positive().max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),
