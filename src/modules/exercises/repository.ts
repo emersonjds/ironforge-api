@@ -31,6 +31,10 @@ export function createExercisesRepository(db: Database) {
         conditions.push(eq(exercises.difficultyLevel, query.difficultyLevel));
       }
 
+      if (query.baseExerciseId) {
+        conditions.push(eq(exercises.baseExerciseId, query.baseExerciseId));
+      }
+
       if (query.search) {
         conditions.push(ilike(exercises.name, `%${query.search}%`));
       }

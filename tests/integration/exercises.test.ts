@@ -331,6 +331,30 @@ describe('exercises', () => {
     ]);
   });
 
+  it('filters by base exercise, returning only its variations', async () => {
+    const coach = await registerCoach(app);
+    const base = await seedGlobalExercise({ name: 'Agachamento livre com barra', primaryMuscle: 'quads' });
+    await seedGlobalExercise({
+      name: 'Agachamento no smith',
+      primaryMuscle: 'quads',
+      equipment: 'smith',
+      baseExerciseId: base.id,
+      variationType: 'smith',
+    });
+    await seedGlobalExercise({ name: 'Leg press', primaryMuscle: 'quads', equipment: 'machine' });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/exercises?baseExerciseId=${base.id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().items.map((item: { name: string }) => item.name)).toEqual([
+      'Agachamento no smith',
+    ]);
+  });
+
   it('paginates with limit and offset', async () => {
     const coach = await registerCoach(app);
 
