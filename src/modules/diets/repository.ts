@@ -1,14 +1,23 @@
-import { and, asc, count, eq, ilike, isNull } from 'drizzle-orm';
-import { dietTemplates } from '../../shared/db/schema/index.js';
+import { and, asc, count, eq, ilike, inArray, isNull } from 'drizzle-orm';
+import { assignedDiets, coachAthleteRelations, dietTemplates } from '../../shared/db/schema/index.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 import type { CreateDietTemplateBody, ListDietTemplatesQuery } from './schema.js';
 
 export type DietTemplateRecord = typeof dietTemplates.$inferSelect;
+export type AssignedDietRecord = typeof assignedDiets.$inferSelect;
 
 export type DietTemplateUpdate = Partial<{
   name: string;
   content: string;
 }> & { version: number };
+
+export type NewAssignedDietInput = {
+  athleteId: string;
+  coachId: string;
+  templateId: string;
+  name: string;
+  content: string;
+};
 
 export function createDietsRepository() {
   return {
@@ -75,6 +84,33 @@ export function createDietsRepository() {
         .update(dietTemplates)
         .set({ deletedAt: new Date() })
         .where(eq(dietTemplates.id, id));
+    },
+
+    async findActiveAthleteIds(tx: Transaction, coachId: string, athleteIds: string[]) {
+      if (athleteIds.length === 0) {
+        return new Set<string>();
+      }
+
+      const rows = await tx
+        .select({ athleteId: coachAthleteRelations.athleteId })
+        .from(coachAthleteRelations)
+        .where(
+          and(
+            eq(coachAthleteRelations.coachId, coachId),
+            eq(coachAthleteRelations.status, 'active'),
+            inArray(coachAthleteRelations.athleteId, athleteIds),
+          ),
+        );
+
+      return new Set(rows.map((row) => row.athleteId));
+    },
+
+    async insertMany(tx: Transaction, inputs: NewAssignedDietInput[]) {
+      if (inputs.length === 0) {
+        return [];
+      }
+
+      return tx.insert(assignedDiets).values(inputs).returning();
     },
   };
 }

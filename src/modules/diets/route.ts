@@ -4,6 +4,10 @@ import { authenticate, requireCoach } from '../../shared/auth/guard.js';
 import { errorResponses } from '../../shared/http/openapi.js';
 import { createDietsRepository } from './repository.js';
 import {
+  assignDietBodySchema,
+  assignedDietSchema,
+  bulkAssignDietBodySchema,
+  bulkAssignDietResponseSchema,
   createDietTemplateBodySchema,
   dietTemplateIdParamsSchema,
   dietTemplateListResponseSchema,
@@ -121,6 +125,52 @@ export const dietsRoutes: FastifyPluginAsyncZod = async (app) => {
       await service.remove(coachId, request.params.id);
 
       return reply.status(204).send(null);
+    },
+  );
+
+  app.post(
+    '/diet-templates/:id/assign',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['diets'],
+        operationId: 'assignDietTemplate',
+        summary: 'Assign a diet template to a single athlete',
+        description: 'Copies the template name and content into a frozen snapshot; later edits to the template do not affect this assignment.',
+        security: [{ bearerAuth: [] }],
+        params: dietTemplateIdParamsSchema,
+        body: assignDietBodySchema,
+        response: { 201: assignedDietSchema, ...errorResponses(401, 403, 404, 422) },
+      },
+    },
+    async (request, reply) => {
+      const coachId = requireCoach(request);
+      const assigned = await service.assign(coachId, request.params.id, request.body);
+
+      return reply.status(201).send(assigned);
+    },
+  );
+
+  app.post(
+    '/diet-templates/:id/bulk-assign',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['diets'],
+        operationId: 'bulkAssignDietTemplate',
+        summary: 'Assign a diet template to many athletes in one transaction',
+        description: 'All-or-nothing: if any athlete is invalid, or the batch exceeds the size limit, no assignment is created.',
+        security: [{ bearerAuth: [] }],
+        params: dietTemplateIdParamsSchema,
+        body: bulkAssignDietBodySchema,
+        response: { 201: bulkAssignDietResponseSchema, ...errorResponses(400, 401, 403, 404, 422) },
+      },
+    },
+    async (request, reply) => {
+      const coachId = requireCoach(request);
+      const items = await service.bulkAssign(coachId, request.params.id, request.body);
+
+      return reply.status(201).send({ items });
     },
   );
 };
