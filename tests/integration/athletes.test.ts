@@ -1,5 +1,6 @@
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { coachAthleteRelations } from '../../src/shared/db/schema/index.js';
+import { athleteProfiles, coachAthleteRelations } from '../../src/shared/db/schema/index.js';
 import { bearer, createTestApp, registerAthlete, registerCoach } from '../helpers/app.js';
 
 const { app, db } = await createTestApp();
@@ -322,6 +323,20 @@ describe('athletes', () => {
 
       expect(get.statusCode).toBe(401);
       expect(patch.statusCode).toBe(401);
+    });
+
+    it('returns 404 when the athlete profile row is missing', async () => {
+      const athlete = await registerAthlete(app);
+      await db.delete(athleteProfiles).where(eq(athleteProfiles.userId, athlete.user.athleteId));
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/athletes/me',
+        headers: bearer(athlete.accessToken),
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json().error.code).toBe('ATHLETE_NOT_FOUND');
     });
   });
 
