@@ -11,6 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  athleteGenderEnum,
   experienceEnum,
   goalEnum,
   muscleEnum,
@@ -68,6 +69,7 @@ export const athleteProfiles = pgTable(
     unitSystem: unitSystemEnum('unit_system').notNull().default('kg'),
     bodyweightKg: numeric('bodyweight_kg', { precision: 5, scale: 2, mode: 'number' }),
     restrictions: text('restrictions').array().notNull().default(sql`'{}'`),
+    gender: athleteGenderEnum('gender'),
     videoPerformerPref: videoPerformerPrefEnum('video_performer_pref').notNull().default('any'),
     onboardingCompleted: boolean('onboarding_completed').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

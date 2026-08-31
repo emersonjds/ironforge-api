@@ -1,6 +1,6 @@
 {
-  "id": "61c557c4-53db-44a2-9f5f-3ccd7ad2bcb2",
-  "prevId": "d3dad7ab-da78-4375-bca4-17cd12cc8fbf",
+  "id": "6373dd13-2729-44f8-b604-cb1cf38a4f6c",
+  "prevId": "bc568860-48b8-4f03-a7d5-f5c249b61918",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -135,12 +135,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "coach_id": {
-          "name": "coach_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "goal": {
           "name": "goal",
           "type": "goal",
@@ -208,23 +202,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "athlete_profiles_coach_idx": {
-          "name": "athlete_profiles_coach_idx",
-          "columns": [
-            {
-              "expression": "coach_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "athlete_profiles_user_id_users_id_fk": {
           "name": "athlete_profiles_user_id_users_id_fk",
@@ -235,19 +213,6 @@
           ],
           "columnsTo": [
             "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "athlete_profiles_coach_id_coach_profiles_user_id_fk": {
-          "name": "athlete_profiles_coach_id_coach_profiles_user_id_fk",
-          "tableFrom": "athlete_profiles",
-          "tableTo": "coach_profiles",
-          "columnsFrom": [
-            "coach_id"
-          ],
-          "columnsTo": [
-            "user_id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
