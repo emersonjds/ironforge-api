@@ -2,7 +2,11 @@ import type { exercises } from '../../shared/db/schema/index.js';
 
 type ExerciseSeed = typeof exercises.$inferInsert;
 
-export const GLOBAL_EXERCISES: ExerciseSeed[] = [
+export type GlobalExerciseSeed = Omit<ExerciseSeed, 'baseExerciseId'> & {
+  baseExerciseName?: string;
+};
+
+export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
   {
     name: 'Supino reto com barra',
     instructions:
@@ -440,5 +444,440 @@ export const GLOBAL_EXERCISES: ExerciseSeed[] = [
     secondaryMuscles: [],
     equipment: 'cable',
     movementPattern: 'isolation',
+  },
+  {
+    name: 'Agachamento no hack',
+    instructions:
+      'Posicione as costas e os ombros no encosto do hack, pés na largura dos ombros um pouco à frente do corpo.\nDestrave o aparelho e desça controlado até formar cerca de 90 graus no joelho.\nEmpurre a plataforma até quase estender o joelho, sem travar completamente.\nErro comum: Não tire a lombar do encosto durante a descida.',
+    primaryMuscle: 'quads',
+    secondaryMuscles: ['glutes'],
+    equipment: 'machine',
+    movementPattern: 'squat',
+  },
+  {
+    name: 'Leg press horizontal',
+    instructions:
+      'Sente-se no aparelho horizontal com os pés na plataforma, na largura dos ombros.\nDestrave o carro e desça controlado até formar cerca de 90 graus no joelho.\nEmpurre a plataforma até quase estender o joelho, sem travar completamente.\nErro comum: Não tire os glúteos do banco nem deixe os joelhos fecharem para dentro.',
+    primaryMuscle: 'quads',
+    secondaryMuscles: ['glutes'],
+    equipment: 'machine',
+    movementPattern: 'squat',
+    baseExerciseName: 'Leg press',
+    variationType: 'horizontal',
+    equipmentDetail: 'horizontal',
+  },
+  {
+    name: 'Leg press unilateral',
+    instructions:
+      'Sente-se no aparelho e posicione um pé no centro da plataforma, o outro apoiado ao lado do corpo.\nDestrave o carro e desça controlado até formar cerca de 90 graus no joelho.\nEmpurre a plataforma com a perna de trabalho até quase estender o joelho.\nErro comum: Não deixe o joelho de trabalho fechar para dentro durante o esforço.',
+    primaryMuscle: 'quads',
+    secondaryMuscles: ['glutes'],
+    equipment: 'machine',
+    movementPattern: 'squat',
+    isUnilateral: true,
+    baseExerciseName: 'Leg press',
+    variationType: 'unilateral',
+  },
+  {
+    name: 'Cadeira extensora unilateral',
+    instructions:
+      'Sente-se no aparelho com o apoio na altura do tornozelo de uma perna, a outra ao lado do banco.\nEstenda o joelho da perna de trabalho até quase travar, contraindo o quadríceps.\nDesça controlado até a posição inicial sem deixar o peso bater.\nErro comum: Não use impulso do tronco para completar a repetição.',
+    primaryMuscle: 'quads',
+    secondaryMuscles: [],
+    equipment: 'machine',
+    movementPattern: 'isolation',
+    isUnilateral: true,
+    baseExerciseName: 'Cadeira extensora',
+    variationType: 'unilateral',
+  },
+  {
+    name: 'Mesa flexora em pé',
+    instructions:
+      'Fique em pé de frente para o aparelho, apoiando o tornozelo de uma perna no rolo.\nFlexione o joelho trazendo o rolo em direção ao glúteo, contraindo o posterior de coxa.\nDesça controlado sem deixar o peso bater na pilha.\nErro comum: Não incline o tronco para frente para gerar impulso.',
+    primaryMuscle: 'hamstrings',
+    secondaryMuscles: [],
+    equipment: 'machine',
+    movementPattern: 'isolation',
+    isUnilateral: true,
+    baseExerciseName: 'Mesa flexora',
+    variationType: 'em_pe',
+    equipmentDetail: 'em pé',
+  },
+  {
+    name: 'Cadeira abdutora',
+    instructions:
+      'Sente-se no aparelho com a parte externa das coxas apoiada nos rolos, joelhos unidos.\nAfaste as pernas contra a resistência até a abertura máxima confortável.\nRetorne controlado até a posição inicial sem deixar o peso bater.\nErro comum: Não use impulso do tronco para abrir as pernas.',
+    primaryMuscle: 'glutes',
+    secondaryMuscles: [],
+    equipment: 'machine',
+    movementPattern: 'isolation',
+  },
+  {
+    name: 'Agachamento frontal com barra',
+    instructions:
+      'Apoie a barra à frente dos ombros, cotovelos altos, pegada limpa ou cruzada.\nDesça flexionando quadril e joelhos mantendo o tronco o mais ereto possível.\nDesça até pelo menos a linha dos quadris abaixo dos joelhos.\nSuba empurrando o chão com os pés sem deixar os cotovelos caírem.\nErro comum: Não deixe os cotovelos baixarem — a barra rola para frente.',
+    primaryMuscle: 'quads',
+    secondaryMuscles: ['glutes', 'core'],
+    equipment: 'barbell',
+    movementPattern: 'squat',
+    difficultyLevel: 'advanced',
+    requiresSpotter: true,
+    baseExerciseName: 'Agachamento livre com barra',
+    variationType: 'frontal',
+  },
+  {
+    name: 'Levantamento terra romeno com halteres',
+    instructions:
+      'Segure um halter em cada mão na frente das coxas, joelhos levemente flexionados.\nLeve o quadril para trás, descendo os halteres rente às pernas, coluna neutra.\nDesça até sentir alongamento nos posteriores, sem perder a postura.\nSuba estendendo o quadril até voltar à posição ereta.\nErro comum: Não arredonde a lombar durante a descida.',
+    primaryMuscle: 'hamstrings',
+    secondaryMuscles: ['glutes', 'back_lower'],
+    equipment: 'dumbbell',
+    movementPattern: 'hinge',
+    baseExerciseName: 'Levantamento terra romeno',
+    variationType: 'halteres',
+  },
+  {
+    name: 'Puxada frontal pegada supinada',
+    instructions:
+      'Sente-se e ajuste o apoio das coxas, segure a barra com pegada supinada na largura dos ombros.\nPuxe a barra até a altura do peito, levando os cotovelos para baixo e para frente do corpo.\nContraia as costas e o bíceps no final do movimento antes de voltar controlado.\nErro comum: Não jogue o tronco para trás para completar a puxada.',
+    primaryMuscle: 'back_lats',
+    secondaryMuscles: ['biceps'],
+    equipment: 'cable',
+    movementPattern: 'pull_v',
+    baseExerciseName: 'Puxada frontal',
+    variationType: 'supinada',
+  },
+  {
+    name: 'Puxada unilateral no pulley',
+    instructions:
+      'Sente-se de frente para a polia alta e segure o puxador de uma mão só.\nPuxe o cabo em direção ao ombro, levando o cotovelo para baixo e para trás.\nContraia as costas no final do movimento antes de voltar controlado.\nErro comum: Não gire o tronco para ajudar a puxar o peso.',
+    primaryMuscle: 'back_lats',
+    secondaryMuscles: ['biceps'],
+    equipment: 'cable',
+    movementPattern: 'pull_v',
+    isUnilateral: true,
+    baseExerciseName: 'Puxada frontal',
+    variationType: 'unilateral',
+  },
+  {
+    name: 'Remada baixa unilateral',
+    instructions:
+      'Sente-se com os joelhos levemente flexionados e segure o puxador de uma mão só.\nPuxe em direção ao abdômen mantendo o tronco ereto, cotovelo próximo ao corpo.\nContraia a escápula no final do movimento.\nRetorne controlado sem deixar o tronco girar para gerar impulso.',
+    primaryMuscle: 'back_upper',
+    secondaryMuscles: ['back_lats', 'biceps'],
+    equipment: 'cable',
+    movementPattern: 'pull_h',
+    isUnilateral: true,
+    baseExerciseName: 'Remada sentada na polia',
+    variationType: 'unilateral',
+  },
+  {
+    name: 'Remada unilateral com halter apoiado no banco',
+    instructions:
+      'Apoie um joelho e uma mão no banco, tronco paralelo ao chão, segure o halter com a mão livre.\nPuxe o halter em direção ao quadril, cotovelo próximo ao corpo.\nContraia as costas no topo do movimento.\nDesça controlado até estender o braço por completo.\nErro comum: Não gire o tronco para ajudar a puxar o peso.',
+    primaryMuscle: 'back_upper',
+    secondaryMuscles: ['back_lats', 'biceps'],
+    equipment: 'dumbbell',
+    movementPattern: 'pull_h',
+    isUnilateral: true,
+  },
+  {
+    name: 'Barra fixa supinada',
+    instructions:
+      'Segure a barra com pegada supinada, na largura dos ombros.\nParta de um dead hang, braços totalmente estendidos.\nPuxe o corpo para cima até o queixo passar da barra, levando os cotovelos para baixo.\nDesça controlado até estender os braços por completo.\nErro comum: Não balance o corpo para gerar impulso.',
+    primaryMuscle: 'back_lats',
+    secondaryMuscles: ['biceps', 'back_upper'],
+    equipment: 'bodyweight',
+    movementPattern: 'pull_v',
+    difficultyLevel: 'advanced',
+    baseExerciseName: 'Barra fixa pronada',
+    variationType: 'supinada',
+  },
+  {
+    name: 'Desenvolvimento no smith',
+    instructions:
+      'Sente-se ou fique em pé sob a barra do smith, ajustada na altura dos ombros.\nDestrave a barra e empurre para cima até estender totalmente os braços.\nDesça controlado até a altura dos ombros.\nMantenha o core contraído para não arquear a lombar.',
+    primaryMuscle: 'shoulders_front',
+    secondaryMuscles: ['triceps', 'shoulders_side'],
+    equipment: 'smith',
+    movementPattern: 'push_v',
+    baseExerciseName: 'Desenvolvimento militar',
+    variationType: 'smith',
+  },
+  {
+    name: 'Desenvolvimento arnold',
+    instructions:
+      'Sente-se com um halter em cada mão à frente dos ombros, palmas voltadas para o corpo.\nEmpurre os halteres para cima girando os punhos até as palmas ficarem para frente no topo.\nDesça controlado invertendo a rotação até voltar à posição inicial.\nErro comum: Não jogue o tronco para trás para ajudar a subir o peso.',
+    primaryMuscle: 'shoulders_front',
+    secondaryMuscles: ['triceps', 'shoulders_side'],
+    equipment: 'dumbbell',
+    movementPattern: 'push_v',
+    baseExerciseName: 'Desenvolvimento com halteres',
+    variationType: 'arnold',
+  },
+  {
+    name: 'Elevação frontal com halteres',
+    instructions:
+      'Fique em pé com um halter em cada mão à frente das coxas, cotovelos levemente flexionados.\nEleve os braços à frente do corpo até a altura dos ombros.\nDesça controlado até a posição inicial.\nErro comum: Não balance o tronco para impulsionar o peso.',
+    primaryMuscle: 'shoulders_front',
+    secondaryMuscles: [],
+    equipment: 'dumbbell',
+    movementPattern: 'isolation',
+  },
+  {
+    name: 'Encolhimento de ombros com halteres',
+    instructions:
+      'Fique em pé com um halter em cada mão ao lado do corpo, braços estendidos.\nEleve os ombros em direção às orelhas, sem flexionar os cotovelos.\nContraia no topo antes de descer controlado.\nErro comum: Não gire os ombros — o movimento é só para cima e para baixo.',
+    primaryMuscle: 'back_upper',
+    secondaryMuscles: [],
+    equipment: 'dumbbell',
+    movementPattern: 'isolation',
+  },
+  {
+    name: 'Crucifixo inverso na polia',
+    instructions:
+      'Cruze os cabos das polias altas e segure cada punho com a mão oposta, tronco levemente inclinado.\nAbra os braços para os lados e para trás, contraindo a parte posterior do ombro.\nRetorne controlado sentindo a tensão constante do cabo.\nErro comum: Não use impulso do tronco para abrir os braços.',
+    primaryMuscle: 'shoulders_rear',
+    secondaryMuscles: ['back_upper'],
+    equipment: 'cable',
+    movementPattern: 'isolation',
+    baseExerciseName: 'Crucifixo inverso na máquina',
+    variationType: 'cable',
+  },
+  {
+    name: 'Supino declinado com barra',
+    instructions:
+      'Deite no banco declinado, pernas travadas no apoio, escápulas retraídas.\nSegure a barra pouco mais larga que os ombros e desça controlado até tocar de leve a parte inferior do peito.\nEmpurre a barra de volta sem tirar as costas do banco.\nErro comum: Não deixe os cotovelos abrirem 90 graus — sobrecarrega o ombro.',
+    primaryMuscle: 'chest',
+    secondaryMuscles: ['triceps', 'shoulders_front'],
+    equipment: 'barbell',
+    movementPattern: 'push_h',
+    difficultyLevel: 'advanced',
+    requiresSpotter: true,
+    baseExerciseName: 'Supino reto com barra',
+    variationType: 'declinado',
+  },
+  {
+    name: 'Crucifixo reto com halteres',
+    instructions:
+      'Deite no banco reto segurando um halter em cada mão acima do peito, cotovelos levemente flexionados.\nAbra os braços controlando a descida até sentir alongamento no peito.\nContraia o peito e traga os halteres de volta para cima.\nErro comum: Não flexione e estenda o cotovelo durante o movimento — o trabalho é só no ombro.',
+    primaryMuscle: 'chest',
+    secondaryMuscles: ['shoulders_front'],
+    equipment: 'dumbbell',
+    movementPattern: 'isolation',
+    muscleEmphasis: 'stretch',
+  },
+  {
+    name: 'Voador peck deck',
+    instructions:
+      'Sente-se no aparelho com as costas apoiadas e os antebraços contra os apoios.\nFeche os braços à frente do corpo contraindo o peito.\nRetorne controlado até sentir alongamento leve no peito, sem deixar o peso bater.\nErro comum: Não eleve os ombros em direção às orelhas durante o movimento.',
+    primaryMuscle: 'chest',
+    secondaryMuscles: [],
+    equipment: 'machine',
+    movementPattern: 'isolation',
+  },
+  {
+    name: 'Supino reto com halteres',
+    instructions:
+      'Deite no banco reto com um halter em cada mão na altura do peito, cotovelos a 45 graus do tronco.\nEmpurre os halteres para cima até quase travar o cotovelo, sem bater um no outro.\nDesça controlado até sentir alongamento no peito.\nErro comum: Não deixe os halteres derivarem para frente do corpo no topo do movimento.',
+    primaryMuscle: 'chest',
+    secondaryMuscles: ['triceps', 'shoulders_front'],
+    equipment: 'dumbbell',
+    movementPattern: 'push_h',
+    baseExerciseName: 'Supino reto com barra',
+    variationType: 'halteres',
+  },
+  {
+    name: 'Rosca direta com halteres',
+    instructions:
+      'Fique em pé com um halter em cada mão, pegada supinada, cotovelos próximos ao tronco.\nFlexione os cotovelos levando os halteres até a altura do ombro.\nContraia o bíceps no topo antes de descer controlado.\nErro comum: Não balance o tronco para gerar impulso.',
+    primaryMuscle: 'biceps',
+    secondaryMuscles: ['forearms'],
+    equipment: 'dumbbell',
+    movementPattern: 'isolation',
+    baseExerciseName: 'Rosca direta com barra',
+    variationType: 'halteres',
+  },
+  {
+    name: 'Rosca alternada com halteres',
+    instructions:
+      'Fique em pé com um halter em cada mão ao lado do corpo, pegada neutra.\nFlexione um cotovelo girando o punho até a palma ficar voltada para cima, subindo o halter até o ombro.\nDesça controlado invertendo a rotação e repita com o outro braço.\nErro comum: Não balance o tronco para gerar impulso.',
+    primaryMuscle: 'biceps',
+    secondaryMuscles: ['forearms'],
+    equipment: 'dumbbell',
+    movementPattern: 'isolation',
+    baseExerciseName: 'Rosca direta com halteres',
+    variationType: 'alternada',
+  },
+  {
+    name: 'Rosca concentrada',
+    instructions:
+      'Sente-se no banco, apoie o cotovelo na parte interna da coxa segurando um halter.\nFlexione o cotovelo levando o halter até a altura do ombro, contraindo o bíceps.\nDesça controlado até estender o braço por completo.\nErro comum: Não tire o cotovelo de apoio na coxa durante a repetição.',
+    primaryMuscle: 'biceps',
+    secondaryMuscles: [],
+    equipment: 'dumbbell',
+    movementPattern: 'isolation',
+    isUnilateral: true,
+    baseExerciseName: 'Rosca direta com halteres',
+    variationType: 'concentrada',
+  },
+  {
+    name: 'Tríceps corda na polia',
+    instructions:
+      'Segure a corda na polia alta, cotovelos fixos junto ao tronco.\nEstenda os cotovelos empurrando a corda para baixo, separando as pontas no final.\nContraia o tríceps no final do movimento.\nRetorne controlado sem deixar os cotovelos se afastarem do corpo.',
+    primaryMuscle: 'triceps',
+    secondaryMuscles: [],
+    equipment: 'cable',
+    movementPattern: 'isolation',
+    baseExerciseName: 'Tríceps na polia',
+    variationType: 'corda',
+    equipmentDetail: 'corda',
+  },
+  {
+    name: 'Tríceps francês',
+    instructions:
+      'Sente-se ou fique em pé segurando um halter com as duas mãos acima da cabeça.\nFlexione apenas os cotovelos, descendo o halter atrás da cabeça.\nEstenda os cotovelos de volta até a posição inicial, sem mover os braços.\nErro comum: Não abra os cotovelos para os lados durante o movimento.',
+    primaryMuscle: 'triceps',
+    secondaryMuscles: [],
+    equipment: 'dumbbell',
+    movementPattern: 'isolation',
+    muscleEmphasis: 'stretch',
+  },
+  {
+    name: 'Mergulho no banco',
+    instructions:
+      'Apoie as mãos na borda de um banco atrás do corpo, pernas estendidas à frente.\nDesça flexionando os cotovelos até formar cerca de 90 graus.\nEmpurre o banco para voltar à posição inicial estendendo os cotovelos.\nErro comum: Não deixe os ombros subirem em direção às orelhas.',
+    primaryMuscle: 'triceps',
+    secondaryMuscles: ['shoulders_front'],
+    equipment: 'bodyweight',
+    movementPattern: 'isolation',
+  },
+  {
+    name: 'Extensão de tríceps unilateral no cabo',
+    instructions:
+      'Segure o puxador da polia alta com uma mão, cotovelo fixo junto ao tronco.\nEstenda o cotovelo empurrando o peso para baixo até quase travar o braço.\nContraia o tríceps no final do movimento.\nRetorne controlado sem deixar o cotovelo se afastar do corpo.',
+    primaryMuscle: 'triceps',
+    secondaryMuscles: [],
+    equipment: 'cable',
+    movementPattern: 'isolation',
+    isUnilateral: true,
+    baseExerciseName: 'Tríceps na polia',
+    variationType: 'unilateral',
+  },
+  {
+    name: 'Abdominal supra',
+    instructions:
+      'Deite de costas, joelhos flexionados e pés apoiados no chão, mãos ao lado da cabeça.\nFlexione o tronco elevando os ombros do chão, contraindo o abdômen.\nDesça controlado sem apoiar totalmente a cabeça entre as repetições.\nErro comum: Não puxe o pescoço com as mãos para subir o tronco.',
+    primaryMuscle: 'core',
+    secondaryMuscles: [],
+    equipment: 'bodyweight',
+    movementPattern: 'isolation',
+    difficultyLevel: 'beginner',
+  },
+  {
+    name: 'Prancha lateral',
+    instructions:
+      'Apoie o antebraço e a lateral do pé no chão, corpo alinhado da cabeça aos calcanhares.\nEleve o quadril até o corpo formar uma linha reta, contraindo o core.\nMantenha a posição sem deixar o quadril cair.\nErro comum: Não deixe o ombro de apoio afundar em direção ao chão.',
+    primaryMuscle: 'core',
+    secondaryMuscles: ['shoulders_side'],
+    equipment: 'bodyweight',
+    movementPattern: 'isolation',
+    baseExerciseName: 'Prancha',
+    variationType: 'lateral',
+  },
+  {
+    name: 'Rotação de tronco na polia',
+    instructions:
+      'Fique em pé de lado para a polia ajustada na altura do peito, segure o puxador com as duas mãos.\nGire o tronco levando as mãos de um lado ao outro do corpo, mantendo os braços quase estendidos.\nRetorne controlado sem deixar o peso puxar o tronco de volta rápido demais.\nErro comum: Não gire pelo quadril — o movimento vem da rotação do tronco.',
+    primaryMuscle: 'core',
+    secondaryMuscles: [],
+    equipment: 'cable',
+    movementPattern: 'isolation',
+  },
+  {
+    name: 'Elevação pélvica na máquina',
+    instructions:
+      'Sente-se no aparelho com o apoio sobre o quadril e as costas no encosto.\nEmpurre o apoio para cima estendendo o quadril até contrair os glúteos com força.\nDesça controlado sem deixar o peso bater na pilha.\nErro comum: Não hiperestenda a lombar no topo do movimento.',
+    primaryMuscle: 'glutes',
+    secondaryMuscles: ['hamstrings'],
+    equipment: 'machine',
+    movementPattern: 'hinge',
+    baseExerciseName: 'Elevação pélvica',
+    variationType: 'maquina',
+    equipmentDetail: 'máquina',
+  },
+  {
+    name: 'Coice no cabo',
+    instructions:
+      'Prenda o cabo no tornozelo e fique de frente para a polia baixa, apoiando as mãos no aparelho.\nEstenda o quadril levando a perna para trás, contraindo o glúteo.\nRetorne controlado sem deixar o peso bater.\nErro comum: Não arqueie a lombar para ganhar amplitude extra.',
+    primaryMuscle: 'glutes',
+    secondaryMuscles: ['hamstrings'],
+    equipment: 'cable',
+    movementPattern: 'isolation',
+    isUnilateral: true,
+  },
+  {
+    name: 'Panturrilha no leg press',
+    instructions:
+      'Sente-se no leg press com apenas a ponta dos pés apoiada na parte inferior da plataforma.\nDestrave o carro levemente e desça os calcanhares para alongar a panturrilha.\nSuba na ponta dos pés contraindo a panturrilha com força.\nErro comum: Não deixe os joelhos flexionarem para ajudar o movimento.',
+    primaryMuscle: 'calves',
+    secondaryMuscles: [],
+    equipment: 'machine',
+    movementPattern: 'isolation',
+    equipmentDetail: 'leg press',
+  },
+  {
+    name: 'Panturrilha unilateral em pé',
+    instructions:
+      'Posicione um ombro sob o apoio e a ponta de um pé na plataforma, o outro pé livre atrás do corpo.\nDesça o calcanhar o máximo possível para alongar a panturrilha.\nSuba na ponta do pé contraindo a panturrilha com força.\nErro comum: Não use o pé livre para ajudar a subir o peso.',
+    primaryMuscle: 'calves',
+    secondaryMuscles: [],
+    equipment: 'machine',
+    movementPattern: 'isolation',
+    isUnilateral: true,
+    baseExerciseName: 'Panturrilha em pé',
+    variationType: 'unilateral',
+  },
+  {
+    name: 'Hiperextensão lombar',
+    instructions:
+      'Apoie o quadril no banco romano com os tornozelos travados no apoio, tronco à frente.\nDesça o tronco controlado até sentir alongamento nos posteriores e na lombar.\nSuba estendendo o quadril até o corpo formar uma linha reta.\nErro comum: Não hiperestenda a lombar além da linha reta no topo.',
+    primaryMuscle: 'back_lower',
+    secondaryMuscles: ['glutes', 'hamstrings'],
+    equipment: 'bodyweight',
+    movementPattern: 'hinge',
+    equipmentDetail: 'banco romano',
+  },
+  {
+    name: 'Agachamento sumô com halter',
+    instructions:
+      'Segure um halter com as duas mãos à frente do corpo, pés bem afastados e pontas para fora.\nDesça flexionando quadril e joelhos, levando o halter entre as pernas.\nMantenha o tronco ereto e os joelhos alinhados com os pés.\nSuba empurrando o chão com os pés até estender completamente.\nErro comum: Não deixe os joelhos colapsarem para dentro.',
+    primaryMuscle: 'glutes',
+    secondaryMuscles: ['quads', 'hamstrings'],
+    equipment: 'dumbbell',
+    movementPattern: 'squat',
+    difficultyLevel: 'beginner',
+  },
+  {
+    name: 'Remada unilateral no cabo em pé',
+    instructions:
+      'Fique em pé de frente para a polia baixa e segure o puxador com uma mão.\nPuxe o cabo em direção ao quadril, cotovelo próximo ao corpo, mantendo o tronco estável.\nContraia as costas no final do movimento.\nRetorne controlado sem deixar o tronco girar.',
+    primaryMuscle: 'back_upper',
+    secondaryMuscles: ['back_lats', 'biceps'],
+    equipment: 'cable',
+    movementPattern: 'pull_h',
+    isUnilateral: true,
+  },
+  {
+    name: 'Desenvolvimento na máquina',
+    instructions:
+      'Sente-se no aparelho com as costas apoiadas e segure os punhos na altura dos ombros.\nEmpurre os punhos para cima até quase estender totalmente os braços.\nDesça controlado até a posição inicial.\nErro comum: Não eleve os ombros em direção às orelhas ao empurrar o peso.',
+    primaryMuscle: 'shoulders_front',
+    secondaryMuscles: ['triceps'],
+    equipment: 'machine',
+    movementPattern: 'push_v',
+    baseExerciseName: 'Desenvolvimento com halteres',
+    variationType: 'maquina',
+    equipmentDetail: 'máquina',
   },
 ];
