@@ -133,6 +133,31 @@ export function createDietsService(deps: { db: Database; repository: DietsReposi
         return repository.insertMany(tx, inputs);
       });
     },
+
+    async getCurrentForCoach(coachId: string, athleteId: string) {
+      return withTenant(db, coachId, async (tx) => {
+        const row = await repository.findCurrentForCoach(tx, coachId, athleteId);
+
+        if (!row) {
+          throw new NotFoundError('DIET_NOT_FOUND', 'No diet assigned to this athlete.');
+        }
+
+        return row;
+      });
+    },
+
+    // No coach tenant context exists for the athlete's own read, so this runs
+    // on the plain connection and filters by athleteId directly, same as
+    // athletes/me/coach-payment does for the same shape of problem.
+    async getCurrentForAthlete(athleteId: string) {
+      const row = await repository.findCurrentForAthlete(db, athleteId);
+
+      if (!row) {
+        throw new NotFoundError('DIET_NOT_FOUND', 'No diet assigned to you yet.');
+      }
+
+      return row;
+    },
   };
 }
 

@@ -1,7 +1,10 @@
-import { and, asc, count, eq, ilike, inArray, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNull } from 'drizzle-orm';
+import type { Database } from '../../shared/db/client.js';
 import { assignedDiets, coachAthleteRelations, dietTemplates } from '../../shared/db/schema/index.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 import type { CreateDietTemplateBody, ListDietTemplatesQuery } from './schema.js';
+
+type Queryable = Database | Transaction;
 
 export type DietTemplateRecord = typeof dietTemplates.$inferSelect;
 export type AssignedDietRecord = typeof assignedDiets.$inferSelect;
@@ -111,6 +114,34 @@ export function createDietsRepository() {
       }
 
       return tx.insert(assignedDiets).values(inputs).returning();
+    },
+
+    async findCurrentForCoach(tx: Transaction, coachId: string, athleteId: string) {
+      const [row] = await tx
+        .select()
+        .from(assignedDiets)
+        .where(
+          and(
+            eq(assignedDiets.coachId, coachId),
+            eq(assignedDiets.athleteId, athleteId),
+            isNull(assignedDiets.deletedAt),
+          ),
+        )
+        .orderBy(desc(assignedDiets.createdAt))
+        .limit(1);
+
+      return row;
+    },
+
+    async findCurrentForAthlete(db: Queryable, athleteId: string) {
+      const [row] = await db
+        .select()
+        .from(assignedDiets)
+        .where(and(eq(assignedDiets.athleteId, athleteId), isNull(assignedDiets.deletedAt)))
+        .orderBy(desc(assignedDiets.createdAt))
+        .limit(1);
+
+      return row;
     },
   };
 }

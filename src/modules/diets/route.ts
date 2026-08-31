@@ -1,11 +1,12 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { authenticate, requireCoach } from '../../shared/auth/guard.js';
+import { authenticate, requireAthlete, requireCoach } from '../../shared/auth/guard.js';
 import { errorResponses } from '../../shared/http/openapi.js';
 import { createDietsRepository } from './repository.js';
 import {
   assignDietBodySchema,
   assignedDietSchema,
+  athleteIdParamsSchema,
   bulkAssignDietBodySchema,
   bulkAssignDietResponseSchema,
   createDietTemplateBodySchema,
@@ -172,5 +173,40 @@ export const dietsRoutes: FastifyPluginAsyncZod = async (app) => {
 
       return reply.status(201).send({ items });
     },
+  );
+
+  app.get(
+    '/athletes/:id/diet',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['diets'],
+        operationId: 'getAthleteDiet',
+        summary: "Get one athlete's current diet",
+        security: [{ bearerAuth: [] }],
+        params: athleteIdParamsSchema,
+        response: { 200: assignedDietSchema, ...errorResponses(401, 403, 404) },
+      },
+    },
+    async (request) => {
+      const coachId = requireCoach(request);
+
+      return service.getCurrentForCoach(coachId, request.params.id);
+    },
+  );
+
+  app.get(
+    '/athletes/me/diet',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['diets'],
+        operationId: 'getOwnDiet',
+        summary: "Get the authenticated athlete's current diet",
+        security: [{ bearerAuth: [] }],
+        response: { 200: assignedDietSchema, ...errorResponses(401, 403, 404) },
+      },
+    },
+    async (request) => service.getCurrentForAthlete(requireAthlete(request)),
   );
 };
