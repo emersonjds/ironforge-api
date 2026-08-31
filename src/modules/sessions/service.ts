@@ -7,6 +7,7 @@ import {
   NotFoundError,
 } from '../../shared/http/errors.js';
 import { withTenant, type Transaction } from '../../shared/tenancy/with-tenant.js';
+import type { NotificationsService } from '../notifications/service.js';
 import type { SessionRecord, SessionsRepository, SetLogRecord } from './repository.js';
 import type {
   ListSessionsQuery,
@@ -34,8 +35,12 @@ function isUniqueViolation(error: unknown): boolean {
 type AthleteScope = { role: 'athlete'; athleteId: string };
 type CoachScope = { role: 'coach'; coachId: string; athleteId: string };
 
-export function createSessionsService(deps: { repository: SessionsRepository; db: Database }) {
-  const { repository, db } = deps;
+export function createSessionsService(deps: {
+  repository: SessionsRepository;
+  db: Database;
+  notifications: NotificationsService;
+}) {
+  const { repository, db, notifications } = deps;
 
   function resolveScope(user: AuthenticatedUser, queryAthleteId?: string): AthleteScope | CoachScope {
     if (user.coachId) {
@@ -82,17 +87,31 @@ export function createSessionsService(deps: { repository: SessionsRepository; db
     },
 
     async update(athleteId: string, id: string, patch: UpdateSessionBody) {
-      const existing = await repository.findOwnSession(athleteId, id);
+      return db.transaction(async (tx) => {
+        const existing = await repository.findOwnSession(tx, athleteId, id);
 
-      if (!existing) {
-        throw new NotFoundError('SESSION_NOT_FOUND', 'Session not found.');
-      }
+        if (!existing) {
+          throw new NotFoundError('SESSION_NOT_FOUND', 'Session not found.');
+        }
 
-      return repository.updateSession(id, patch);
+        const updated = await repository.updateSession(tx, id, patch);
+
+        // A savepoint, not the outer transaction: the athlete's own workout
+        // completion must commit even if notifying the coach fails.
+        if (!existing.endedAt && updated.endedAt) {
+          await tx
+            .transaction((savepoint) =>
+              notifications.notifySessionCompleted(savepoint, { athleteId, sessionId: id }),
+            )
+            .catch(() => undefined);
+        }
+
+        return updated;
+      });
     },
 
     async logSet(athleteId: string, sessionId: string, body: LogSetBody) {
-      const session = await repository.findOwnSession(athleteId, sessionId);
+      const session = await repository.findOwnSession(db, athleteId, sessionId);
 
       if (!session) {
         throw new NotFoundError('SESSION_NOT_FOUND', 'Session not found.');

@@ -55,8 +55,8 @@ export function createSessionsRepository(db: Database) {
       return row;
     },
 
-    async findOwnSession(athleteId: string, id: string) {
-      const [row] = await db
+    async findOwnSession(exec: Queryable, athleteId: string, id: string) {
+      const [row] = await exec
         .select()
         .from(sessions)
         .where(and(eq(sessions.id, id), eq(sessions.athleteId, athleteId), isNull(sessions.deletedAt)))
@@ -65,8 +65,8 @@ export function createSessionsRepository(db: Database) {
       return row;
     },
 
-    async updateSession(id: string, patch: UpdateSessionBody) {
-      const [row] = await db
+    async updateSession(exec: Queryable, id: string, patch: UpdateSessionBody) {
+      const [row] = await exec
         .update(sessions)
         .set({ ...patch, version: sql`${sessions.version} + 1`, updatedAt: new Date() })
         .where(eq(sessions.id, id))
