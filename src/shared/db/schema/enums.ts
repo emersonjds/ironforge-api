@@ -9,6 +9,7 @@ import {
   MOVEMENT_PATTERNS,
   MUSCLES,
   MUSCLE_EMPHASES,
+  NOTIFICATION_TYPES,
   PERFORMER_GENDERS,
   PHOTO_ANGLES,
   PHOTO_UPLOAD_STATUSES,
@@ -42,3 +43,4 @@ export const videoStatusEnum = pgEnum('video_status', VIDEO_STATUSES);
 export const pixKeyTypeEnum = pgEnum('pix_key_type', PIX_KEY_TYPES);
 export const photoAngleEnum = pgEnum('photo_angle', PHOTO_ANGLES);
 export const photoUploadStatusEnum = pgEnum('photo_upload_status', PHOTO_UPLOAD_STATUSES);
+export const notificationTypeEnum = pgEnum('notification_type', NOTIFICATION_TYPES);
