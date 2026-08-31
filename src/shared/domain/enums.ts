@@ -62,6 +62,7 @@ export const VIDEO_STATUSES = ['pending', 'processing', 'ready', 'error'] as con
 export const PIX_KEY_TYPES = ['cpf', 'cnpj', 'email', 'phone', 'random'] as const;
 export const PHOTO_ANGLES = ['front', 'back', 'side'] as const;
 export const PHOTO_UPLOAD_STATUSES = ['pending', 'ready'] as const;
+export const NOTIFICATION_TYPES = ['session_completed'] as const;
 
 export const muscleSchema = z.enum(MUSCLES);
 export const equipmentSchema = z.enum(EQUIPMENT);
@@ -83,3 +84,4 @@ export const videoStatusSchema = z.enum(VIDEO_STATUSES);
 export const pixKeyTypeSchema = z.enum(PIX_KEY_TYPES);
 export const photoAngleSchema = z.enum(PHOTO_ANGLES);
 export const photoUploadStatusSchema = z.enum(PHOTO_UPLOAD_STATUSES);
+export const notificationTypeSchema = z.enum(NOTIFICATION_TYPES);

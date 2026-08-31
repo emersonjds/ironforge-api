@@ -5,3 +5,4 @@ export * from './measurements.js';
 export * from './plans.js';
 export * from './training.js';
 export * from './videos.js';
+export * from './notifications.js';
