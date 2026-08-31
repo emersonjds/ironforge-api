@@ -126,6 +126,7 @@ export async function buildApp({ env, db }: AppDeps) {
         { name: 'assignments', description: 'Plan templates assigned to athletes as frozen snapshots. Shared: coaches manage them, athletes read their own.' },
         { name: 'sessions', description: 'Training sessions, logged sets, and load history. Primarily the athlete app; coaches read their athletes\' data.' },
         { name: 'videos', description: 'Exercise demo videos and uploads. Coach panel only.' },
+        { name: 'diets', description: 'Free-text diet templates assigned to athletes as frozen snapshots. Coaches write them, athletes read their own.' },
         { name: 'notifications', description: "The coach panel's notification feed, fed by athlete activity. Coach panel only." },
       ],
       components: {
