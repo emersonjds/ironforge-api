@@ -5,6 +5,7 @@ import { errorResponses } from '../../shared/http/openapi.js';
 import { createAthleteRepository } from './repository.js';
 import {
   athleteListQuerySchema,
+  athleteMeSchema,
   athleteParamsSchema,
   athleteSchema,
   coachPaymentSchema,
@@ -13,6 +14,7 @@ import {
   inviteResponseSchema,
   pendingInviteSchema,
   updateAthleteBodySchema,
+  updateAthleteMeBodySchema,
 } from './schema.js';
 import { createEmailClient } from '../../shared/email/client.js';
 import { athleteInvite } from '../../shared/email/templates.js';
@@ -98,6 +100,37 @@ export const athletesRoutes: FastifyPluginAsyncZod = async (app) => {
 
       return reply.status(204).send(null);
     },
+  );
+
+  app.get(
+    '/athletes/me',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'getOwnAthleteProfile',
+        summary: "Get the authenticated athlete's own preferences",
+        security: [{ bearerAuth: [] }],
+        response: { 200: athleteMeSchema, ...errorResponses(401, 403) },
+      },
+    },
+    async (request) => service.getOwnProfile(requireAthlete(request)),
+  );
+
+  app.patch(
+    '/athletes/me',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['athletes'],
+        operationId: 'updateOwnAthleteProfile',
+        summary: "Update the authenticated athlete's own preferences",
+        security: [{ bearerAuth: [] }],
+        body: updateAthleteMeBodySchema,
+        response: { 200: athleteMeSchema, ...errorResponses(401, 403, 422) },
+      },
+    },
+    async (request) => service.updateOwnProfile(requireAthlete(request), request.body),
   );
 
   app.get(

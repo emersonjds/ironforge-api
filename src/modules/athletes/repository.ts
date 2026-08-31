@@ -17,9 +17,24 @@ type RelationStatus = z.infer<typeof relationStatusSchema>;
 type AthleteProfilePatch = Partial<
   Pick<
     typeof athleteProfiles.$inferInsert,
-    'goal' | 'experienceLevel' | 'unitSystem' | 'bodyweightKg' | 'restrictions'
+    | 'goal'
+    | 'experienceLevel'
+    | 'unitSystem'
+    | 'bodyweightKg'
+    | 'restrictions'
+    | 'gender'
+    | 'videoPerformerPref'
   >
 >;
+
+const ownProfileSelection = {
+  goal: athleteProfiles.goal,
+  experienceLevel: athleteProfiles.experienceLevel,
+  unitSystem: athleteProfiles.unitSystem,
+  gender: athleteProfiles.gender,
+  videoPerformerPref: athleteProfiles.videoPerformerPref,
+  onboardingCompleted: athleteProfiles.onboardingCompleted,
+};
 
 const athleteSelection = {
   id: users.id,
@@ -77,6 +92,16 @@ export function createAthleteRepository() {
         .update(athleteProfiles)
         .set({ ...patch, updatedAt: new Date() })
         .where(eq(athleteProfiles.userId, athleteId));
+    },
+
+    async findOwnProfile(tx: Db, athleteId: string) {
+      const [row] = await tx
+        .select(ownProfileSelection)
+        .from(athleteProfiles)
+        .where(eq(athleteProfiles.userId, athleteId))
+        .limit(1);
+
+      return row;
     },
 
     async terminate(tx: Db, coachId: string, athleteId: string) {

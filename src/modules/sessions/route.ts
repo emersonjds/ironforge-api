@@ -2,6 +2,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authenticate, requireAthlete } from '../../shared/auth/guard.js';
 import { errorResponses } from '../../shared/http/openapi.js';
+import { createNotificationsRepository } from '../notifications/repository.js';
+import { createNotificationsService } from '../notifications/service.js';
 import { createSessionsRepository } from './repository.js';
 import { createSessionsService } from './service.js';
 import {
@@ -25,9 +27,15 @@ import {
 } from './schema.js';
 
 export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
+  const notifications = createNotificationsService({
+    repository: createNotificationsRepository(),
+    db: app.db,
+  });
+
   const service = createSessionsService({
     repository: createSessionsRepository(app.db),
     db: app.db,
+    notifications,
   });
 
   app.post(

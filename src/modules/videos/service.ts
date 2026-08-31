@@ -35,12 +35,20 @@ const EXTENSION_BY_MIME: Record<string, string> = {
   'video/x-matroska': 'mkv',
 };
 
+export interface AthletePreferenceReader {
+  getOwnProfile: (athleteId: string) => Promise<{
+    gender: 'male' | 'female' | null;
+    videoPerformerPref: 'same' | 'any';
+  }>;
+}
+
 export function createVideosService(deps: {
   repository: VideosRepository;
   storage: Storage | null;
+  athletes: AthletePreferenceReader;
   checkYoutube?: (videoId: string) => Promise<YoutubeCheck>;
 }) {
-  const { repository, storage } = deps;
+  const { repository, storage, athletes } = deps;
   const checkYoutube = deps.checkYoutube ?? checkYoutubeEmbeddable;
 
   function requireStorage(): Storage {
@@ -82,6 +90,16 @@ export function createVideosService(deps: {
       expiresAt: new Date(Date.now() + PLAYBACK_URL_TTL_SECONDS * 1000),
       thumbnailUrl: video.thumbnailUrl,
     };
+  }
+
+  async function resolvePreferredGender(athleteId: string | undefined) {
+    if (!athleteId) {
+      return undefined;
+    }
+
+    const profile = await athletes.getOwnProfile(athleteId);
+
+    return profile.videoPerformerPref === 'same' && profile.gender ? profile.gender : undefined;
   }
 
   async function requireOwnVideo(coachId: string, id: string) {
@@ -299,7 +317,8 @@ export function createVideosService(deps: {
         throw new NotFoundError('EXERCISE_NOT_FOUND', 'Exercise not found.');
       }
 
-      const rows = await repository.listDemos(exerciseId, coachId, performerGender);
+      const effectiveGender = performerGender ?? (await resolvePreferredGender(viewer.athleteId));
+      const rows = await repository.listDemos(exerciseId, coachId, effectiveGender);
 
       return Promise.all(
         rows.map(async ({ demo, video, coach }) => ({
