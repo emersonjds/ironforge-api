@@ -1,6 +1,7 @@
 import { pgEnum } from 'drizzle-orm/pg-core';
 import {
   ASSIGNED_PLAN_STATUSES,
+  ATHLETE_GENDERS,
   EQUIPMENT,
   EXPERIENCE_LEVELS,
   GOALS,
@@ -29,6 +30,7 @@ export const muscleEmphasisEnum = pgEnum('muscle_emphasis', MUSCLE_EMPHASES);
 export const experienceEnum = pgEnum('experience', EXPERIENCE_LEVELS);
 export const goalEnum = pgEnum('goal', GOALS);
 export const unitSystemEnum = pgEnum('unit_system', UNIT_SYSTEMS);
+export const athleteGenderEnum = pgEnum('athlete_gender', ATHLETE_GENDERS);
 export const videoPerformerPrefEnum = pgEnum('video_performer_pref', VIDEO_PERFORMER_PREFS);
 export const relationStatusEnum = pgEnum('relation_status', RELATION_STATUSES);
 export const assignedPlanStatusEnum = pgEnum('assigned_plan_status', ASSIGNED_PLAN_STATUSES);
