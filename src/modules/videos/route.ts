@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { authenticate, requireCoach } from '../../shared/auth/guard.js';
 import { errorResponses } from '../../shared/http/openapi.js';
 import { createStorage } from '../../shared/storage/s3.js';
+import { createAthleteRepository } from '../athletes/repository.js';
+import { createAthleteService } from '../athletes/service.js';
 import { createVideosRepository } from './repository.js';
 import {
   createUploadBodySchema,
@@ -27,6 +29,7 @@ export const videosRoutes: FastifyPluginAsyncZod = async (app) => {
   const service = createVideosService({
     repository: createVideosRepository(app.db),
     storage: createStorage(app.env),
+    athletes: createAthleteService({ db: app.db, repository: createAthleteRepository() }),
     ...(app.env.NODE_ENV === 'test' ? { checkYoutube: async () => ({ embeddable: true as const, title: '' }) } : {}),
   });
 

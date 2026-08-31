@@ -4,7 +4,12 @@ import type { Database } from '../../shared/db/client.js';
 import { ConflictError, NotFoundError } from '../../shared/http/errors.js';
 import { withTenant, type Transaction } from '../../shared/tenancy/with-tenant.js';
 import type { AthleteRepository } from './repository.js';
-import type { AthleteListQuery, CreateInviteBody, UpdateAthleteBody } from './schema.js';
+import type {
+  AthleteListQuery,
+  CreateInviteBody,
+  UpdateAthleteBody,
+  UpdateAthleteMeBody,
+} from './schema.js';
 
 const INVITE_TTL_DAYS = 7;
 
@@ -40,7 +45,25 @@ export function createAthleteService(deps: {
     return athlete;
   }
 
+  async function getOwnProfile(athleteId: string) {
+    const profile = await repository.findOwnProfile(db, athleteId);
+
+    if (!profile) {
+      throw new NotFoundError('ATHLETE_NOT_FOUND', 'Athlete not found.');
+    }
+
+    return profile;
+  }
+
   return {
+    getOwnProfile,
+
+    async updateOwnProfile(athleteId: string, patch: UpdateAthleteMeBody) {
+      await repository.updateProfile(db, athleteId, patch);
+
+      return getOwnProfile(athleteId);
+    },
+
     list(coachId: string, status?: AthleteListQuery['status']) {
       return withTenant(db, coachId, (tx) => repository.listForCoach(tx, coachId, status));
     },
