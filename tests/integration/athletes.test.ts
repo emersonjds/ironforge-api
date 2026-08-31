@@ -255,6 +255,76 @@ describe('athletes', () => {
     expect(list.json()).toHaveLength(0);
   });
 
+  describe('own profile preferences (me)', () => {
+    it('reads the default preferences of a freshly registered athlete', async () => {
+      const athlete = await registerAthlete(app);
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/athletes/me',
+        headers: bearer(athlete.accessToken),
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        goal: 'hypertrophy',
+        experienceLevel: 'intermediate',
+        unitSystem: 'kg',
+        gender: null,
+        videoPerformerPref: 'any',
+        onboardingCompleted: false,
+      });
+    });
+
+    it('updates gender and video performer preference', async () => {
+      const athlete = await registerAthlete(app);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/athletes/me',
+        headers: bearer(athlete.accessToken),
+        payload: { gender: 'female', videoPerformerPref: 'same' },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ gender: 'female', videoPerformerPref: 'same' });
+
+      const after = await app.inject({
+        method: 'GET',
+        url: '/athletes/me',
+        headers: bearer(athlete.accessToken),
+      });
+      expect(after.json()).toMatchObject({ gender: 'female', videoPerformerPref: 'same' });
+    });
+
+    it('rejects a coach token', async () => {
+      const coach = await registerCoach(app);
+
+      const get = await app.inject({
+        method: 'GET',
+        url: '/athletes/me',
+        headers: bearer(coach.accessToken),
+      });
+      const patch = await app.inject({
+        method: 'PATCH',
+        url: '/athletes/me',
+        headers: bearer(coach.accessToken),
+        payload: { gender: 'male' },
+      });
+
+      expect(get.statusCode).toBe(403);
+      expect(patch.statusCode).toBe(403);
+    });
+
+    it('rejects an unauthenticated request', async () => {
+      const get = await app.inject({ method: 'GET', url: '/athletes/me' });
+      const patch = await app.inject({ method: 'PATCH', url: '/athletes/me', payload: {} });
+
+      expect(get.statusCode).toBe(401);
+      expect(patch.statusCode).toBe(401);
+    });
+  });
+
   describe('coach payment (pix)', () => {
     it("reads the linked coach's pix payment details", async () => {
       const coach = await registerCoach(app);
