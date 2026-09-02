@@ -1,7 +1,7 @@
 ---
 name: coach
 description: Domínio de treinamento de força e hipertrofia. Use quando a decisão depender de como musculação funciona de verdade — modelagem de série, progressão de carga, RIR, deload, periodização, cálculo de PR e volume, taxonomia de exercício, regra de segurança e restrição do aluno. Consulte antes de inventar regra de treino no código.
-model: opus
+model: sonnet
 tools: Read, Grep, Glob, WebSearch, WebFetch
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: scribe
 description: Documentação e contrato de API. Use para regenerar e conferir o OpenAPI, atualizar README, escrever spec de feature a partir de decisão já tomada, manter o changelog, e verificar se a documentação ainda corresponde ao código.
-model: opus
+model: haiku
 tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 
