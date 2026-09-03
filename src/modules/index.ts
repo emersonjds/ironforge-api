@@ -3,6 +3,7 @@ import { assignmentsRoutes } from './assignments/route.js';
 import { athletesRoutes } from './athletes/route.js';
 import { authRoutes } from './auth/route.js';
 import { coachesRoutes } from './coaches/route.js';
+import { dietsRoutes } from './diets/route.js';
 import { exercisesRoutes } from './exercises/route.js';
 import { measurementsRoutes } from './measurements/route.js';
 import { notificationsRoutes } from './notifications/route.js';
@@ -20,5 +21,6 @@ export async function registerModules(app: FastifyInstance) {
   await app.register(sessionsRoutes);
   await app.register(videosRoutes);
   await app.register(measurementsRoutes);
+  await app.register(dietsRoutes);
   await app.register(notificationsRoutes);
 }
