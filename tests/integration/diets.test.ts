@@ -160,6 +160,44 @@ describe('diets', () => {
     expect(response.json().error.code).toBe('DIET_TEMPLATE_NOT_FOUND');
   });
 
+  it('filters the list by name with the search query', async () => {
+    const coach = await registerCoach(app, { email: 'search@ironforge.test', slug: 'search-coach' });
+    await createTemplate(coach.accessToken, { name: 'Cutting 1800kcal' });
+    await createTemplate(coach.accessToken, { name: 'Bulking 3200kcal' });
+
+    const hit = await app.inject({
+      method: 'GET',
+      url: '/diet-templates?search=cutting',
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(hit.statusCode).toBe(200);
+    expect(hit.json().items.map((item: { name: string }) => item.name)).toEqual(['Cutting 1800kcal']);
+
+    const miss = await app.inject({
+      method: 'GET',
+      url: '/diet-templates?search=keto',
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(miss.json().items).toHaveLength(0);
+  });
+
+  it('patches content alone without touching the name', async () => {
+    const coach = await registerCoach(app, { email: 'patch-content@ironforge.test', slug: 'patch-content' });
+    const template = await createTemplate(coach.accessToken);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/diet-templates/${template.id}`,
+      headers: bearer(coach.accessToken),
+      payload: { content: 'Cafe da manha: 4 ovos.' },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ name: template.name, content: 'Cafe da manha: 4 ovos.' });
+  });
+
   it('reads back a template by id for its owner', async () => {
     const coach = await registerCoach(app, { email: 'get-owner@ironforge.test', slug: 'get-owner' });
     const template = await createTemplate(coach.accessToken);
@@ -189,7 +227,6 @@ describe('diets', () => {
     expect(response.statusCode).toBe(404);
     expect(response.json().error.code).toBe('DIET_TEMPLATE_NOT_FOUND');
 
-    // O dono continua vendo o nome original: a tentativa nao escreveu nada.
     const owned = await app.inject({
       method: 'GET',
       url: `/diet-templates/${template.id}`,
@@ -213,7 +250,6 @@ describe('diets', () => {
     expect(response.statusCode).toBe(404);
     expect(response.json().error.code).toBe('DIET_TEMPLATE_NOT_FOUND');
 
-    // Sobreviveu: o soft delete nao aconteceu.
     const owned = await app.inject({
       method: 'GET',
       url: `/diet-templates/${template.id}`,
