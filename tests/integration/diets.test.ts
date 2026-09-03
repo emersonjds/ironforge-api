@@ -160,6 +160,87 @@ describe('diets', () => {
     expect(response.json().error.code).toBe('DIET_TEMPLATE_NOT_FOUND');
   });
 
+  it('reads back a template by id for its owner', async () => {
+    const coach = await registerCoach(app, { email: 'get-owner@ironforge.test', slug: 'get-owner' });
+    const template = await createTemplate(coach.accessToken);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/diet-templates/${template.id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ id: template.id, name: template.name, content: template.content });
+  });
+
+  it("answers 404 editing a template owned by another coach", async () => {
+    const coach = await registerCoach(app, { email: 'patch-owner@ironforge.test', slug: 'patch-owner' });
+    const otherCoach = await registerCoach(app, { email: 'patch-other@ironforge.test', slug: 'patch-other' });
+    const template = await createTemplate(coach.accessToken);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/diet-templates/${template.id}`,
+      headers: bearer(otherCoach.accessToken),
+      payload: { name: 'Hijacked' },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error.code).toBe('DIET_TEMPLATE_NOT_FOUND');
+
+    // O dono continua vendo o nome original: a tentativa nao escreveu nada.
+    const owned = await app.inject({
+      method: 'GET',
+      url: `/diet-templates/${template.id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(owned.json().name).toBe(template.name);
+  });
+
+  it("answers 404 deleting a template owned by another coach", async () => {
+    const coach = await registerCoach(app, { email: 'del-owner@ironforge.test', slug: 'del-owner' });
+    const otherCoach = await registerCoach(app, { email: 'del-other@ironforge.test', slug: 'del-other' });
+    const template = await createTemplate(coach.accessToken);
+
+    const response = await app.inject({
+      method: 'DELETE',
+      url: `/diet-templates/${template.id}`,
+      headers: bearer(otherCoach.accessToken),
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error.code).toBe('DIET_TEMPLATE_NOT_FOUND');
+
+    // Sobreviveu: o soft delete nao aconteceu.
+    const owned = await app.inject({
+      method: 'GET',
+      url: `/diet-templates/${template.id}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(owned.statusCode).toBe(200);
+  });
+
+  it("answers 404 bulk-assigning a template owned by another coach", async () => {
+    const coach = await registerCoach(app, { email: 'bulk-owner@ironforge.test', slug: 'bulk-owner' });
+    const otherCoach = await registerCoach(app, { email: 'bulk-other@ironforge.test', slug: 'bulk-other' });
+    const athlete = await registerAthlete(app, { email: 'bulk-other-athlete@ironforge.test' });
+    await activateAthlete(otherCoach.user.coachId, athlete.user.athleteId);
+    const template = await createTemplate(coach.accessToken);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/diet-templates/${template.id}/bulk-assign`,
+      headers: bearer(otherCoach.accessToken),
+      payload: { athleteIds: [athlete.user.athleteId] },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error.code).toBe('DIET_TEMPLATE_NOT_FOUND');
+  });
+
   it('never lets a template edit made after assignment reach the athlete diet', async () => {
     const coach = await registerCoach(app);
     const athlete = await registerAthlete(app);
