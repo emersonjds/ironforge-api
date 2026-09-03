@@ -12,7 +12,7 @@ import type {
   UpdateAssignmentBody,
 } from './schema.js';
 
-const MAX_BULK_ATHLETES = 200;
+export const MAX_BULK_ATHLETES = 200;
 const MS_PER_DAY = 86_400_000;
 
 function currentWeekNumber(startDate: string, now: Date = new Date()): number {
