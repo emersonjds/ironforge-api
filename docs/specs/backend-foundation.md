@@ -68,6 +68,8 @@ Every tenant-scoped request runs inside `withTenant(coachId, fn)`, which opens a
 
 `coachId` comes from the verified JWT only. Never from a header, query param, or body. Repositories additionally filter by `coachId` in the `WHERE` clause; RLS is the safety net, not the mechanism.
 
+Policies that accept `coach_id IS NULL` or `owner_coach_id IS NULL` (`drizzle/0001_row_level_security.sql`, `0002_training_rls.sql`, `0004_video_rls.sql`) do so on purpose: a null owner marks the global catalog (exercises, catalog videos) shared by every tenant, and an athlete profile not yet linked to a coach. Coach writes to global rows are blocked in the service layer, not by RLS.
+
 ### Auth
 
 `users` holds identity. `coach_profiles` and `athlete_profiles` hang off it, following the "parallel identities, not a role column" principle — one person can be both.
