@@ -295,6 +295,64 @@ describe('assignments', () => {
     expect(body.version).toBe(2);
   });
 
+  it('updates only the fields sent in a partial PATCH', async () => {
+    const coach = await registerCoach(app);
+    const athlete = await registerAthlete(app, { email: 'partial@ironforge.test' });
+    await activateAthlete(coach.user.coachId, athlete.user.athleteId);
+    const exercise = await seedExercise();
+    const template = await createTemplate(coach.accessToken, exercise.id);
+    const assigned = await app.inject({
+      method: 'POST',
+      url: `/plan-templates/${template.id}/assign`,
+      headers: bearer(coach.accessToken),
+      payload: { athleteId: athlete.user.athleteId, startDate: '2026-09-01' },
+    });
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/assignments/${assigned.json().id}`,
+      headers: bearer(coach.accessToken),
+      payload: { coachNotes: 'Only the note changes' },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      coachNotes: 'Only the note changes',
+      status: assigned.json().status,
+      weekVisibility: assigned.json().weekVisibility,
+      version: 2,
+    });
+  });
+
+  it('answers 404 when another coach updates or deletes an assignment', async () => {
+    const owner = await registerCoach(app);
+    const other = await registerCoach(app, { email: 'other@ironforge.test', slug: 'other-coach' });
+    const athlete = await registerAthlete(app, { email: 'owned@ironforge.test' });
+    await activateAthlete(owner.user.coachId, athlete.user.athleteId);
+    const exercise = await seedExercise();
+    const template = await createTemplate(owner.accessToken, exercise.id);
+    const assigned = await app.inject({
+      method: 'POST',
+      url: `/plan-templates/${template.id}/assign`,
+      headers: bearer(owner.accessToken),
+      payload: { athleteId: athlete.user.athleteId, startDate: '2026-09-01' },
+    });
+    const url = `/assignments/${assigned.json().id}`;
+
+    const patched = await app.inject({
+      method: 'PATCH',
+      url,
+      headers: bearer(other.accessToken),
+      payload: { coachNotes: 'Not mine' },
+    });
+    const deleted = await app.inject({ method: 'DELETE', url, headers: bearer(other.accessToken) });
+
+    expect(patched.statusCode).toBe(404);
+    expect(patched.json().error.code).toBe('ASSIGNMENT_NOT_FOUND');
+    expect(deleted.statusCode).toBe(404);
+    expect(deleted.json().error.code).toBe('ASSIGNMENT_NOT_FOUND');
+  });
+
   it('rejects a PATCH carrying days with SNAPSHOT_IMMUTABLE', async () => {
     const coach = await registerCoach(app);
     const athlete = await registerAthlete(app, { email: 'immutable@ironforge.test' });
