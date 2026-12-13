@@ -245,6 +245,65 @@ describe('sessions', () => {
     expect(history.json()[0]).toMatchObject({ weight: 110 });
   });
 
+  it('corrects reps and rir without touching the weight', async () => {
+    const athlete = await registerAthlete(app);
+    const exercise = await seedExercise();
+    const start = await app.inject({
+      method: 'POST',
+      url: '/sessions',
+      headers: bearer(athlete.accessToken),
+      payload: { startedAt: new Date().toISOString() },
+    });
+    const set = await app.inject({
+      method: 'POST',
+      url: `/sessions/${start.json().id}/sets`,
+      headers: bearer(athlete.accessToken),
+      payload: logSetPayload({ exerciseId: exercise.id, weight: 100 }),
+    });
+
+    const corrected = await app.inject({
+      method: 'PATCH',
+      url: `/sets/${set.json().id}`,
+      headers: bearer(athlete.accessToken),
+      payload: { reps: 3, rir: 0 },
+    });
+
+    expect(corrected.statusCode).toBe(200);
+    expect(corrected.json()).toMatchObject({ weight: 100, reps: 3, rir: 0 });
+  });
+
+  it('answers 404 for sessions and sets the athlete does not own', async () => {
+    const athlete = await registerAthlete(app);
+    const exercise = await seedExercise();
+    const missingId = '00000000-0000-4000-8000-000000000000';
+    const headers = bearer(athlete.accessToken);
+
+    const responses = await Promise.all([
+      app.inject({ method: 'GET', url: `/sessions/${missingId}`, headers }),
+      app.inject({
+        method: 'PATCH',
+        url: `/sessions/${missingId}`,
+        headers,
+        payload: { endedAt: new Date().toISOString() },
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/sessions/${missingId}/sets`,
+        headers,
+        payload: logSetPayload({ exerciseId: exercise.id }),
+      }),
+      app.inject({ method: 'PATCH', url: `/sets/${missingId}`, headers, payload: { reps: 5 } }),
+    ]);
+
+    expect(responses.map((response) => response.statusCode)).toEqual([404, 404, 404, 404]);
+    expect(responses.map((response) => response.json().error.code)).toEqual([
+      'SESSION_NOT_FOUND',
+      'SESSION_NOT_FOUND',
+      'SESSION_NOT_FOUND',
+      'SET_NOT_FOUND',
+    ]);
+  });
+
   it('soft deletes a set and invalidates its load history entry', async () => {
     const athlete = await registerAthlete(app);
     const exercise = await seedExercise();
