@@ -8,7 +8,7 @@ import {
   UnauthorizedError,
 } from '../../shared/http/errors.js';
 import { InviteAlreadyAcceptedError, type AuthRepository, type UserRecord } from './repository.js';
-import type { AuthenticatedUserView, LoginBody, RegisterBody } from './schema.js';
+import type { AuthenticatedUserView, InvitePreview, LoginBody, RegisterBody } from './schema.js';
 
 const DUMMY_PASSWORD_HASH = await hashPassword(randomBytes(32).toString('hex'));
 
@@ -76,7 +76,38 @@ export function createAuthService(deps: {
     };
   }
 
+  async function findUsableInvite(token: string) {
+    const invite = await repository.findPendingInvite(hashToken(token));
+
+    if (!invite) {
+      throw new BadRequestError('INVALID_INVITE', 'Invite token is invalid or already used.');
+    }
+
+    if (invite.expiresAt.getTime() < Date.now()) {
+      throw new BadRequestError('INVITE_EXPIRED', 'Invite token has expired.');
+    }
+
+    return invite;
+  }
+
   return {
+    async previewInvite(token: string): Promise<InvitePreview> {
+      const invite = await findUsableInvite(token);
+      const coach = await repository.findCoachCard(invite.coachId);
+
+      if (!coach) {
+        throw new BadRequestError('INVALID_INVITE', 'Invite token is invalid or already used.');
+      }
+
+      return {
+        coachName: coach.name,
+        coachAvatarUrl: coach.avatarUrl,
+        coachBio: coach.bio,
+        athleteEmail: invite.email,
+        expiresAt: invite.expiresAt,
+      };
+    },
+
     async register(body: RegisterBody) {
       if (await repository.findUserByEmail(body.email)) {
         throw new ConflictError('EMAIL_ALREADY_REGISTERED', 'This email is already registered.');
@@ -109,17 +140,7 @@ export function createAuthService(deps: {
         }
       }
 
-      const invite = body.inviteToken
-        ? await repository.findPendingInvite(hashToken(body.inviteToken))
-        : undefined;
-
-      if (body.inviteToken && !invite) {
-        throw new BadRequestError('INVALID_INVITE', 'Invite token is invalid or already used.');
-      }
-
-      if (invite && invite.expiresAt.getTime() < Date.now()) {
-        throw new BadRequestError('INVITE_EXPIRED', 'Invite token has expired.');
-      }
+      const invite = body.inviteToken ? await findUsableInvite(body.inviteToken) : undefined;
 
       if (invite?.email && invite.email.toLowerCase() !== body.email.toLowerCase()) {
         throw new BadRequestError(
