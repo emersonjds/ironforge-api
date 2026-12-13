@@ -218,4 +218,30 @@ describe('plan-templates', () => {
     expect(filtered.json().items).toHaveLength(1);
     expect(filtered.json().items[0].name).toBe('Strength Base');
   });
+
+  it('updates the template metadata fields one by one', async () => {
+    const coach = await registerCoach(app);
+    const exercise = await seedExercise();
+    const created = await app.inject({
+      method: 'POST',
+      url: '/plan-templates',
+      headers: bearer(coach.accessToken),
+      payload: templateBody(exercise.id),
+    });
+
+    const updated = await app.inject({
+      method: 'PATCH',
+      url: `/plan-templates/${created.json().id}`,
+      headers: bearer(coach.accessToken),
+      payload: { weeks: 8, targetLevel: 'advanced', targetGoal: 'strength', description: 'Peaking block' },
+    });
+
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json()).toMatchObject({
+      weeks: 8,
+      targetLevel: 'advanced',
+      targetGoal: 'strength',
+      description: 'Peaking block',
+    });
+  });
 });
