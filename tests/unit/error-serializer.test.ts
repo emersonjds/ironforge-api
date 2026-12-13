@@ -40,4 +40,17 @@ describe('serializeError', () => {
     expect(serialized.message).toContain('unique constraint');
     expect(serialized.stack).not.toBe('');
   });
+
+  it('fills the missing fields of a bare error with empty values', () => {
+    const bareError = new Error('boom');
+    bareError.stack = undefined;
+
+    expect(serializeError(bareError)).toEqual({
+      type: 'Error',
+      message: 'boom',
+      code: '',
+      statusCode: 0,
+      stack: '',
+    });
+  });
 });

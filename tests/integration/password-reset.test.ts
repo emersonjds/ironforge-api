@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { passwordResetTokens } from '../../src/shared/db/schema/index.js';
 import { bearer, createTestApp, registerCoach } from '../helpers/app.js';
 
-const { app } = await createTestApp({
+const { app, db } = await createTestApp({
   EMAIL_API_KEY: 'test-key',
   EMAIL_FROM: 'IronForge <no-reply@ironforge.test>',
 });
@@ -127,5 +128,37 @@ describe('password reset', () => {
     });
 
     expect(me.statusCode).toBe(200);
+  });
+});
+
+describe('password reset edge cases', () => {
+  const requestToken = async () => {
+    const spy = captureSentMail();
+    const session = await registerCoach(app);
+    await forgot(session.user.email);
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledOnce());
+
+    return tokenFrom(spy);
+  };
+
+  it('rejects an expired token', async () => {
+    const token = await requestToken();
+    await db.update(passwordResetTokens).set({ expiresAt: new Date('2020-01-01T00:00:00Z') });
+
+    const response = await reset(token, 'nova-senha-forte');
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.code).toBe('RESET_TOKEN_EXPIRED');
+  });
+
+  it('accepts a token once under concurrent resets', async () => {
+    const token = await requestToken();
+
+    const responses = await Promise.all([
+      reset(token, 'primeira-senha-nova'),
+      reset(token, 'segunda-senha-nova'),
+    ]);
+
+    expect(responses.map((response) => response.statusCode).sort()).toEqual([204, 400]);
   });
 });
