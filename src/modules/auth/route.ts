@@ -78,7 +78,10 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         response: { 200: invitePreviewSchema, ...errorResponses(400, 404, 422, 429) },
       },
     },
-    async (request) => service.previewInvite(request.params.token),
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.previewInvite(request.params.token);
+    },
   );
 
   app.post(

@@ -44,6 +44,7 @@ describe('GET /invites/:token', () => {
     });
     expect(response.body).not.toContain(coach.user.id);
     expect(response.body).not.toContain(invite.id);
+    expect(response.headers['cache-control']).toBe('no-store');
   });
 
   it('answers INVALID_INVITE for an unknown token', async () => {
@@ -51,6 +52,7 @@ describe('GET /invites/:token', () => {
 
     expect(response.statusCode).toBe(400);
     expect(response.json().error.code).toBe('INVALID_INVITE');
+    expect(response.headers['cache-control']).toBe('no-store');
   });
 
   it('answers INVITE_EXPIRED for an expired token', async () => {
@@ -120,10 +122,16 @@ describe('GET /invites/:token logging', () => {
     });
 
     const response = await loggedApp.inject({ method: 'GET', url: `/invites/${invite.token}` });
+    const unmatched = await loggedApp.inject({ method: 'GET', url: `/invites/${invite.token}/extra` });
     await loggedApp.close();
 
     expect(response.statusCode).toBe(200);
-    expect(lines.length).toBeGreaterThan(0);
-    expect(lines.join('')).not.toContain(invite.token);
+    expect(unmatched.statusCode).toBe(404);
+    expect(unmatched.json().error.code).toBe('NOT_FOUND');
+    expect(unmatched.body).not.toContain(invite.token);
+    const log = lines.join('');
+    expect(log).toContain('/invites/:token');
+    expect(log).toContain('/invites/:redacted/extra');
+    expect(log).not.toContain(invite.token);
   });
 });
