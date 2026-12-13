@@ -1,3 +1,5 @@
+import { Writable } from 'node:stream';
+import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
@@ -7,7 +9,10 @@ import {
   refreshTokens,
   users,
 } from '../../src/shared/db/schema/index.js';
+import { loadEnv } from '../../src/shared/config/env.js';
+import { buildApp } from '../../src/shared/http/app.js';
 import { bearer, createTestApp, registerCoach } from '../helpers/app.js';
+import { TEST_ENV, databaseUrlFor } from '../helpers/env.js';
 
 const { app, db } = await createTestApp();
 
@@ -201,5 +206,100 @@ describe('framework request errors', () => {
 
     expect(response.statusCode).toBe(400);
     expect(response.json().error.code).toBe('FST_ERR_CTP_INVALID_JSON_BODY');
+  });
+});
+
+describe('access token verification', () => {
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+  const signToken = (algorithm: 'HS256' | 'HS512', claims: object) => {
+    const unsigned = `${encode({ alg: algorithm, typ: 'JWT' })}.${encode(claims)}`;
+    const signature = createHmac(algorithm === 'HS256' ? 'sha256' : 'sha512', TEST_ENV.JWT_SECRET)
+      .update(unsigned)
+      .digest('base64url');
+
+    return `${unsigned}.${signature}`;
+  };
+
+  async function claimsOfFreshCoach() {
+    const coach = await registerCoach(app);
+    const [, encodedClaims = ''] = coach.accessToken.split('.');
+    const { sub, email, coachId } = JSON.parse(Buffer.from(encodedClaims, 'base64url').toString()) as Record<string, string>;
+    const inOneMinute = Math.floor(Date.now() / 1000) + 60;
+
+    return {
+      accessToken: coach.accessToken,
+      claims: { sub, email, coachId, iss: 'ironforge-api', aud: 'ironforge-clients', exp: inOneMinute },
+    };
+  }
+
+  const callWith = (token: string) =>
+    app.inject({ method: 'GET', url: '/assignments', headers: bearer(token) });
+
+  it('accepts the token the API issued', async () => {
+    const { accessToken, claims } = await claimsOfFreshCoach();
+
+    expect((await callWith(accessToken)).statusCode).toBe(200);
+    expect((await callWith(signToken('HS256', claims))).statusCode).toBe(200);
+  });
+
+  it('rejects a token without exp', async () => {
+    const { claims } = await claimsOfFreshCoach();
+
+    const { exp: _exp, ...claimsWithoutExp } = claims;
+
+    expect((await callWith(signToken('HS256', claimsWithoutExp))).statusCode).toBe(401);
+  });
+
+  it('rejects a token signed with another algorithm', async () => {
+    const { claims } = await claimsOfFreshCoach();
+    expect((await callWith(signToken('HS512', claims))).statusCode).toBe(401);
+  });
+
+  it('rejects a token with a foreign issuer or audience', async () => {
+    const { claims } = await claimsOfFreshCoach();
+    const foreignIssuer = signToken('HS256', { ...claims, iss: 'someone-else' });
+    const foreignAudience = signToken('HS256', { ...claims, aud: 'someone-else' });
+
+    expect((await callWith(foreignIssuer)).statusCode).toBe(401);
+    expect((await callWith(foreignAudience)).statusCode).toBe(401);
+  });
+});
+
+describe('registration conflict logging', () => {
+  it('answers 409 for a taken email and keeps the email out of the logs', async () => {
+    const lines: string[] = [];
+    const logStream = new Writable({
+      write: (chunk: Buffer, _encoding, done) => {
+        lines.push(chunk.toString());
+        done();
+      },
+    });
+    const loggedApp = await buildApp({
+      env: loadEnv({ ...TEST_ENV, LOG_LEVEL: 'info', DATABASE_URL: databaseUrlFor('auth_errors') }),
+      db,
+      logStream,
+    });
+    const register = () =>
+      loggedApp.inject({
+        method: 'POST',
+        url: '/auth/register',
+        payload: {
+          email: 'collide@ironforge.test',
+          password: 'super-secret-pass',
+          displayName: 'Collide',
+          profile: 'athlete',
+        },
+      });
+
+    await register();
+    const duplicate = await register();
+    await loggedApp.close();
+
+    expect(duplicate.statusCode).toBe(409);
+    expect(duplicate.json().error.code).toBe('EMAIL_ALREADY_REGISTERED');
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join('')).not.toContain('collide@ironforge.test');
+    expect(lines.join('')).not.toContain('super-secret-pass');
   });
 });
