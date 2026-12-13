@@ -74,4 +74,10 @@ describe('checkYoutubeEmbeddable', () => {
 
     expect(await checkYoutubeEmbeddable(VIDEO_ID)).toEqual({ embeddable: true, title: '' });
   });
+  it('fails open when the watch page exceeds the byte cap', async () => {
+    const oversizedPage = 'x'.repeat(1_100_000) + '"playableInEmbed":false';
+    stubFetch(Response.json({ title: 'Squat' }), new Response(oversizedPage));
+
+    expect(await checkYoutubeEmbeddable(VIDEO_ID)).toEqual({ embeddable: true, title: '' });
+  });
 });

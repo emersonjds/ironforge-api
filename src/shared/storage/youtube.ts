@@ -54,6 +54,25 @@ export function extractYoutubeVideoId(input: string): string | null {
 const BROWSER_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
+const WATCH_PAGE_BYTE_CAP = 1_048_576;
+
+const readCappedText = async (response: Response): Promise<string> => {
+  const chunks: Uint8Array[] = [];
+  let receivedBytes = 0;
+
+  for await (const chunk of response.body ?? []) {
+    receivedBytes += chunk.byteLength;
+
+    if (receivedBytes > WATCH_PAGE_BYTE_CAP) {
+      throw new Error('Watch page exceeds the byte cap.');
+    }
+
+    chunks.push(chunk);
+  }
+
+  return Buffer.concat(chunks).toString('utf8');
+};
+
 export type YoutubeCheck = { embeddable: true; title: string } | { embeddable: false };
 
 /**
@@ -81,7 +100,7 @@ export async function checkYoutubeEmbeddable(videoId: string): Promise<YoutubeCh
       signal: AbortSignal.timeout(8000),
     });
 
-    if (watch.ok && (await watch.text()).includes('"playableInEmbed":false')) {
+    if (watch.ok && (await readCappedText(watch)).includes('"playableInEmbed":false')) {
       return { embeddable: false };
     }
 

@@ -17,7 +17,7 @@ import type { Database } from '../db/client.js';
 import { registerModules } from '../../modules/index.js';
 import { AppError } from './errors.js';
 
-export type AppDeps = { env: Env; db: Database };
+export type AppDeps = { env: Env; db: Database; logStream?: { write: (line: string) => void } };
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -46,20 +46,30 @@ export function serializeError(error: Error) {
   };
 }
 
-export async function buildApp({ env, db }: AppDeps) {
+export async function buildApp({ env, db, logStream }: AppDeps) {
   const options: FastifyServerOptions = {
     trustProxy: env.TRUSTED_PROXIES === '' ? false : env.TRUSTED_PROXIES,
     logger:
-      env.NODE_ENV === 'test'
+      env.NODE_ENV === 'test' && !logStream
         ? false
         : {
             level: env.LOG_LEVEL,
             serializers: { err: serializeError },
             redact: {
-              paths: ['req.headers.authorization', 'req.headers.cookie'],
+              paths: [
+                'req.headers.authorization',
+                'req.headers.cookie',
+                '*.password',
+                '*.newPassword',
+                '*.token',
+                '*.accessToken',
+                '*.refreshToken',
+                '*.inviteToken',
+              ],
               censor: '[redacted]',
             },
             transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty' } : undefined,
+            stream: logStream,
           },
   };
 
