@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gte, isNull, lte, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
 import {
   assignedPlans,
@@ -110,7 +110,13 @@ export function createSessionsRepository(db: Database) {
 
       const [items, totalRows] = await Promise.all([
         exec
-          .select()
+          .select({
+            ...getTableColumns(sessions),
+            setCount: exec.$count(
+              setLogs,
+              and(eq(setLogs.sessionId, sessions.id), isNull(setLogs.deletedAt)),
+            ),
+          })
           .from(sessions)
           .where(where)
           .orderBy(desc(sessions.startedAt))
