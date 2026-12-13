@@ -580,4 +580,21 @@ describe('sessions', () => {
       expect.objectContaining({ totalVolume: 360, maxWeight: 120 }),
     ]);
   });
+
+  it('filters sessions by date range and personal records by exercise', async () => {
+    const athlete = await registerAthlete(app);
+    const bench = await seedExercise('Bench Press');
+    const squat = await seedExercise('Back Squat');
+    await logSetFor(athlete.accessToken, bench.id, { weight: 80, reps: 5 });
+    await logSetFor(athlete.accessToken, squat.id, { weight: 120, reps: 5 });
+    const get = (url: string) => app.inject({ method: 'GET', url, headers: bearer(athlete.accessToken) });
+
+    const inRange = await get('/sessions?from=2020-01-01T00:00:00Z&to=2100-01-01T00:00:00Z');
+    const future = await get('/sessions?from=2100-01-01T00:00:00Z');
+    const benchRecords = await get(`/load-history/personal-records?exerciseId=${bench.id}`);
+
+    expect(inRange.json().items).toHaveLength(2);
+    expect(future.json().items).toEqual([]);
+    expect(benchRecords.json()).toEqual([expect.objectContaining({ exerciseId: bench.id, weight: 80 })]);
+  });
 });
