@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main, developer]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ironforge
+          POSTGRES_PASSWORD: ironforge
+          POSTGRES_DB: ironforge
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ironforge"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+      storage:
+        image: rustfs/rustfs:latest
+        env:
+          RUSTFS_ACCESS_KEY: ironforge
+          RUSTFS_SECRET_KEY: ironforge-secret
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/health"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      NODE_ENV: development
+      DATABASE_URL: postgres://ironforge:ironforge@localhost:5432/ironforge
+      JWT_SECRET: sYt4kQ9vZpL2hXwR7bNcE1oFdMj8uAgI5rT3nWq6zVxK0lHc
+      STORAGE_ENDPOINT: http://localhost:9000
+      STORAGE_REGION: us-east-1
+      STORAGE_BUCKET: ironforge-videos
+      STORAGE_ACCESS_KEY: ironforge
+      STORAGE_SECRET_KEY: ironforge-secret
+      AWS_ACCESS_KEY_ID: ironforge
+      AWS_SECRET_ACCESS_KEY: ironforge-secret
+      AWS_DEFAULT_REGION: us-east-1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Create storage bucket
+        run: aws --endpoint-url "$STORAGE_ENDPOINT" s3 mb "s3://$STORAGE_BUCKET"
+
+      - run: npm run typecheck
+
+      - run: npm run lint
+
+      - run: npm run db:migrate
+
+      - name: Test with coverage
+        run: npx vitest run --coverage
+
+      - run: npm run build
+
+      - name: OpenAPI drift check
+        run: |
+          npm run openapi:generate
+          git diff --exit-code docs/openapi.json
