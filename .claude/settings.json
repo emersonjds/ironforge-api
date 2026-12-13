@@ -1,13 +1,11 @@
 {
-  "enabledPlugins": {
-    "superpowers@claude-plugins-official": true
-  },
-  "enableAllProjectMcpServers": true,
-  "enabledMcpjsonServers": ["context-mode", "context7"],
   "includeCoAuthoredBy": false,
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "permissions": {
     "deny": [
-      "Bash(git push*)",
       "Bash(git push --force*)",
       "Bash(git push -f*)",
       "Bash(git commit --amend*)",
