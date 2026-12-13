@@ -72,6 +72,17 @@ export function createAuthRepository(db: Database) {
       return row;
     },
 
+    async findCoachCard(coachId: string) {
+      const [row] = await db
+        .select({ name: users.displayName, avatarUrl: users.avatarUrl, bio: coachProfiles.bio })
+        .from(coachProfiles)
+        .innerJoin(users, eq(users.id, coachProfiles.userId))
+        .where(eq(coachProfiles.userId, coachId))
+        .limit(1);
+
+      return row;
+    },
+
     async getCoachMaxAthletes(coachId: string) {
       const [row] = await db
         .select({ maxAthletes: coachProfiles.maxAthletes })
