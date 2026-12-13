@@ -75,7 +75,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         description:
           'Public. An unknown, revoked or already accepted token fails with INVALID_INVITE and an expired one with INVITE_EXPIRED, the same codes registration uses.',
         params: inviteTokenParamsSchema,
-        response: { 200: invitePreviewSchema, ...errorResponses(400, 422, 429) },
+        response: { 200: invitePreviewSchema, ...errorResponses(400, 404, 422, 429) },
       },
     },
     async (request) => service.previewInvite(request.params.token),
