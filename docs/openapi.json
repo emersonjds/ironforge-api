@@ -12208,6 +12208,11 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "setCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -12222,7 +12227,8 @@
                           "notes",
                           "version",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "setCount"
                         ],
                         "additionalProperties": false
                       }

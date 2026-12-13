@@ -405,6 +405,82 @@ describe('sessions', () => {
     expect(withoutAthleteId.statusCode).toBe(400);
   });
 
+  it('lists each session with its count of non-deleted sets', async () => {
+    const coach = await registerCoach(app, { email: 'coach-count@ironforge.test', slug: 'coach-count' });
+    const athlete = await registerAthlete(app, { email: 'athlete-count@ironforge.test' });
+    const unrelatedCoach = await registerCoach(app, {
+      email: 'coach-count-x@ironforge.test',
+      slug: 'coach-count-x',
+    });
+    await linkCoachAthlete(coach.user.coachId, athlete.user.athleteId);
+    const exercise = await seedExercise();
+
+    const startSession = async (startedAt: string) => {
+      const start = await app.inject({
+        method: 'POST',
+        url: '/sessions',
+        headers: bearer(athlete.accessToken),
+        payload: { startedAt },
+      });
+      return start.json().id as string;
+    };
+
+    const logSets = async (sessionId: string, count: number) => {
+      const setIds: string[] = [];
+      for (let setIndex = 0; setIndex < count; setIndex += 1) {
+        const set = await app.inject({
+          method: 'POST',
+          url: `/sessions/${sessionId}/sets`,
+          headers: bearer(athlete.accessToken),
+          payload: logSetPayload({ exerciseId: exercise.id, setIndex }),
+        });
+        setIds.push(set.json().id);
+      }
+      return setIds;
+    };
+
+    const threeSetsSession = await startSession('2026-03-03T10:00:00.000Z');
+    await logSets(threeSetsSession, 3);
+
+    const withDeletedSetSession = await startSession('2026-03-02T10:00:00.000Z');
+    const [deletedSetId] = await logSets(withDeletedSetSession, 2);
+    await app.inject({
+      method: 'DELETE',
+      url: `/sets/${deletedSetId}`,
+      headers: bearer(athlete.accessToken),
+    });
+
+    const emptySession = await startSession('2026-03-01T10:00:00.000Z');
+
+    const expectedCounts = [
+      { id: threeSetsSession, setCount: 3 },
+      { id: withDeletedSetSession, setCount: 1 },
+      { id: emptySession, setCount: 0 },
+    ];
+
+    const asCoach = await app.inject({
+      method: 'GET',
+      url: `/sessions?athleteId=${athlete.user.athleteId}`,
+      headers: bearer(coach.accessToken),
+    });
+    expect(asCoach.statusCode).toBe(200);
+    expect(asCoach.json().items).toMatchObject(expectedCounts);
+
+    const asAthlete = await app.inject({
+      method: 'GET',
+      url: '/sessions',
+      headers: bearer(athlete.accessToken),
+    });
+    expect(asAthlete.json().items).toMatchObject(expectedCounts);
+
+    const asUnrelatedCoach = await app.inject({
+      method: 'GET',
+      url: `/sessions?athleteId=${athlete.user.athleteId}`,
+      headers: bearer(unrelatedCoach.accessToken),
+    });
+    expect(asUnrelatedCoach.statusCode).toBe(404);
+  });
+
   it('picks the personal record by weight, tie-broken by reps', async () => {
     const athlete = await registerAthlete(app);
     const exercise = await seedExercise();
