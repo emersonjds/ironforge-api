@@ -4,7 +4,7 @@ import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyError, type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
   jsonSchemaTransform,
@@ -46,6 +46,17 @@ export function serializeError(error: Error) {
   };
 }
 
+/**
+ * Logs the route pattern, not the raw URL: path params such as the invite
+ * token in `/invites/:token` are bearer secrets.
+ */
+export const serializeRequest = (request: FastifyRequest) => ({
+  method: request.method,
+  url: request.routeOptions.url ?? request.url.replace(/[A-Za-z0-9_-]{32,}/g, ':redacted'),
+  hostname: request.hostname,
+  remoteAddress: request.ip,
+});
+
 export async function buildApp({ env, db, logStream }: AppDeps) {
   const options: FastifyServerOptions = {
     trustProxy: env.TRUSTED_PROXIES === '' ? false : env.TRUSTED_PROXIES,
@@ -54,7 +65,7 @@ export async function buildApp({ env, db, logStream }: AppDeps) {
         ? false
         : {
             level: env.LOG_LEVEL,
-            serializers: { err: serializeError },
+            serializers: { err: serializeError, req: serializeRequest },
             redact: {
               paths: [
                 'req.headers.authorization',
@@ -159,6 +170,10 @@ export async function buildApp({ env, db, logStream }: AppDeps) {
       },
     });
   }
+
+  app.setNotFoundHandler((_request, reply) =>
+    reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Resource not found.' } }),
+  );
 
   app.setErrorHandler((error, request, reply) => {
     if (hasZodFastifySchemaValidationErrors(error)) {
