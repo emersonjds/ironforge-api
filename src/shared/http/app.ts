@@ -52,7 +52,8 @@ export function serializeError(error: Error) {
  */
 export const serializeRequest = (request: FastifyRequest) => ({
   method: request.method,
-  url: request.routeOptions.url ?? request.url,
+  url: request.routeOptions.url ?? request.url.replace(/[A-Za-z0-9_-]{32,}/g, ':redacted'),
+  hostname: request.hostname,
   remoteAddress: request.ip,
 });
 
@@ -169,6 +170,10 @@ export async function buildApp({ env, db, logStream }: AppDeps) {
       },
     });
   }
+
+  app.setNotFoundHandler((_request, reply) =>
+    reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Resource not found.' } }),
+  );
 
   app.setErrorHandler((error, request, reply) => {
     if (hasZodFastifySchemaValidationErrors(error)) {
