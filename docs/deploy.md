@@ -29,8 +29,8 @@ Sem essas variáveis, upload de vídeo próprio fica indisponível (rota respond
 | `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` | Credenciais do bucket. Sem as duas, storage fica desligado. |
 | `STORAGE_BUCKET` | Nome do bucket. Default `ironforge-videos`. |
 | `STORAGE_REGION` | Região. Default `us-east-1`. |
-| `STORAGE_ENDPOINT` | **Omitir** para AWS S3 (o SDK resolve o endpoint da região sozinho). **Obrigatório** para MinIO local ou Cloudflare R2 (ex.: `https://<account-id>.r2.cloudflarestorage.com`). |
-| `STORAGE_FORCE_PATH_STYLE` | Normalmente não precisa setar — o padrão já é `true` quando `STORAGE_ENDPOINT` está definido (MinIO/R2) e `false` quando não está (S3). Só use `true`/`false` para forçar o outro comportamento. |
+| `STORAGE_ENDPOINT` | **Omitir** para AWS S3 (o SDK resolve o endpoint da região sozinho). **Obrigatório** para o S3 local do `docker compose` (RustFS) ou Cloudflare R2 (ex.: `https://<account-id>.r2.cloudflarestorage.com`). |
+| `STORAGE_FORCE_PATH_STYLE` | Normalmente não precisa setar — o padrão já é `true` quando `STORAGE_ENDPOINT` está definido (RustFS local/R2) e `false` quando não está (S3). Só use `true`/`false` para forçar o outro comportamento. |
 
 ## 3. Primeira subida: migrations
 
