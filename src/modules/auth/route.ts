@@ -9,6 +9,8 @@ import { passwordReset } from '../../shared/email/templates.js';
 import {
   authResponseSchema,
   forgotPasswordBodySchema,
+  invitePreviewSchema,
+  inviteTokenParamsSchema,
   loginBodySchema,
   refreshBodySchema,
   registerBodySchema,
@@ -59,6 +61,24 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
 
       return reply.status(201).send(session);
     },
+  );
+
+  app.get(
+    '/invites/:token',
+    {
+      config:
+        app.env.NODE_ENV === 'test' ? undefined : { rateLimit: { max: 20, timeWindow: '15 minutes' } },
+      schema: {
+        tags: ['auth'],
+        operationId: 'previewInvite',
+        summary: 'Show who sent an athlete invite before sign-up',
+        description:
+          'Public. An unknown, revoked or already accepted token fails with INVALID_INVITE and an expired one with INVITE_EXPIRED, the same codes registration uses.',
+        params: inviteTokenParamsSchema,
+        response: { 200: invitePreviewSchema, ...errorResponses(400, 422, 429) },
+      },
+    },
+    async (request) => service.previewInvite(request.params.token),
   );
 
   app.post(
