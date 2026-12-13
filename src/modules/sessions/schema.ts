@@ -41,8 +41,12 @@ export const sessionDetailSchema = sessionSchema.extend({
   sets: z.array(setLogSchema),
 });
 
+export const sessionListItemSchema = sessionSchema.extend({
+  setCount: z.number().int().min(0),
+});
+
 export const sessionListResponseSchema = z.object({
-  items: z.array(sessionSchema),
+  items: z.array(sessionListItemSchema),
   total: z.number().int(),
   limit: z.number().int(),
   offset: z.number().int(),
