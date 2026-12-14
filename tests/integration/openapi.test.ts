@@ -80,7 +80,10 @@ describe('openapi document', () => {
 
     for (const operation of operations) {
       for (const tag of operation.tags ?? []) {
-        expect(declared.has(tag), `${operation.method.toUpperCase()} ${operation.path} uses undeclared tag "${tag}"`).toBe(true);
+        expect(
+          declared.has(tag),
+          `${operation.method.toUpperCase()} ${operation.path} uses undeclared tag "${tag}"`,
+        ).toBe(true);
       }
     }
   });

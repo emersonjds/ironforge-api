@@ -37,10 +37,7 @@ export function requireAthlete(request: FastifyRequest): string {
   const { athleteId } = request.user;
 
   if (!athleteId) {
-    throw new ForbiddenError(
-      'ATHLETE_PROFILE_REQUIRED',
-      'This endpoint requires an athlete profile.',
-    );
+    throw new ForbiddenError('ATHLETE_PROFILE_REQUIRED', 'This endpoint requires an athlete profile.');
   }
 
   return athleteId;

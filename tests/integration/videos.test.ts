@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { extractYoutubeVideoId } from '../../src/shared/storage/youtube.js';
 import { exercises, videos } from '../../src/shared/db/schema/index.js';
+import { extractYoutubeVideoId } from '../../src/shared/storage/youtube.js';
 import { bearer, createTestApp, registerAthlete, registerCoach } from '../helpers/app.js';
 
 const { app, db } = await createTestApp();
@@ -569,15 +569,36 @@ describe('videos', () => {
 
     const [maleVideo] = await db
       .insert(schema.videos)
-      .values({ coachId: null, source: 'youtube', title: 'Male demo', status: 'ready', youtubeVideoId: 'rT7DgCr-3pg', performerGender: 'male' })
+      .values({
+        coachId: null,
+        source: 'youtube',
+        title: 'Male demo',
+        status: 'ready',
+        youtubeVideoId: 'rT7DgCr-3pg',
+        performerGender: 'male',
+      })
       .returning({ id: schema.videos.id });
     const [femaleVideo] = await db
       .insert(schema.videos)
-      .values({ coachId: null, source: 'youtube', title: 'Female demo', status: 'ready', youtubeVideoId: 'vcBig73ojpE', performerGender: 'female' })
+      .values({
+        coachId: null,
+        source: 'youtube',
+        title: 'Female demo',
+        status: 'ready',
+        youtubeVideoId: 'vcBig73ojpE',
+        performerGender: 'female',
+      })
       .returning({ id: schema.videos.id });
     const [neutralVideo] = await db
       .insert(schema.videos)
-      .values({ coachId: null, source: 'youtube', title: 'Neutral demo', status: 'ready', youtubeVideoId: 'XSza8hVTlmM', performerGender: 'all' })
+      .values({
+        coachId: null,
+        source: 'youtube',
+        title: 'Neutral demo',
+        status: 'ready',
+        youtubeVideoId: 'XSza8hVTlmM',
+        performerGender: 'all',
+      })
       .returning({ id: schema.videos.id });
 
     await db.insert(schema.exerciseDemos).values([
@@ -609,7 +630,10 @@ describe('videos', () => {
       url: `/exercises/${exerciseId}/demos`,
       headers: bearer(athlete.accessToken),
     });
-    const filteredTitles = filtered.json().map((demo: { title: string }) => demo.title).sort();
+    const filteredTitles = filtered
+      .json()
+      .map((demo: { title: string }) => demo.title)
+      .sort();
 
     expect(filteredTitles).toEqual(['Female demo', 'Neutral demo']);
 
@@ -618,7 +642,10 @@ describe('videos', () => {
       url: `/exercises/${exerciseId}/demos?performerGender=male`,
       headers: bearer(athlete.accessToken),
     });
-    const explicitTitles = explicit.json().map((demo: { title: string }) => demo.title).sort();
+    const explicitTitles = explicit
+      .json()
+      .map((demo: { title: string }) => demo.title)
+      .sort();
     expect(explicitTitles).toEqual(['Male demo', 'Neutral demo']);
 
     await app.inject({
@@ -636,14 +663,21 @@ describe('videos', () => {
     expect(anyPref.json()).toHaveLength(3);
   });
 
-  it("does not filter by gender for a coach viewer", async () => {
+  it('does not filter by gender for a coach viewer', async () => {
     const coach = await registerCoach(app);
     const exerciseId = await seedGlobalExercise();
     const schema = await import('../../src/shared/db/schema/index.js');
 
     await db
       .insert(schema.videos)
-      .values({ coachId: null, source: 'youtube', title: 'Male demo', status: 'ready', youtubeVideoId: 'rT7DgCr-3pg', performerGender: 'male' })
+      .values({
+        coachId: null,
+        source: 'youtube',
+        title: 'Male demo',
+        status: 'ready',
+        youtubeVideoId: 'rT7DgCr-3pg',
+        performerGender: 'male',
+      })
       .returning({ id: schema.videos.id })
       .then(([row]) => db.insert(schema.exerciseDemos).values({ exerciseId, videoId: row!.id }));
 

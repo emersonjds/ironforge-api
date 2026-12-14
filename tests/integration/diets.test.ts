@@ -144,7 +144,10 @@ describe('diets', () => {
 
   it('returns 404 assigning a template owned by another coach', async () => {
     const coach = await registerCoach(app);
-    const otherCoach = await registerCoach(app, { email: 'assign-other@ironforge.test', slug: 'assign-other' });
+    const otherCoach = await registerCoach(app, {
+      email: 'assign-other@ironforge.test',
+      slug: 'assign-other',
+    });
     const athlete = await registerAthlete(app);
     await activateAthlete(otherCoach.user.coachId, athlete.user.athleteId);
     const template = await createTemplate(coach.accessToken);
@@ -209,10 +212,14 @@ describe('diets', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ id: template.id, name: template.name, content: template.content });
+    expect(response.json()).toMatchObject({
+      id: template.id,
+      name: template.name,
+      content: template.content,
+    });
   });
 
-  it("answers 404 editing a template owned by another coach", async () => {
+  it('answers 404 editing a template owned by another coach', async () => {
     const coach = await registerCoach(app, { email: 'patch-owner@ironforge.test', slug: 'patch-owner' });
     const otherCoach = await registerCoach(app, { email: 'patch-other@ironforge.test', slug: 'patch-other' });
     const template = await createTemplate(coach.accessToken);
@@ -236,7 +243,7 @@ describe('diets', () => {
     expect(owned.json().name).toBe(template.name);
   });
 
-  it("answers 404 deleting a template owned by another coach", async () => {
+  it('answers 404 deleting a template owned by another coach', async () => {
     const coach = await registerCoach(app, { email: 'del-owner@ironforge.test', slug: 'del-owner' });
     const otherCoach = await registerCoach(app, { email: 'del-other@ironforge.test', slug: 'del-other' });
     const template = await createTemplate(coach.accessToken);
@@ -259,7 +266,7 @@ describe('diets', () => {
     expect(owned.statusCode).toBe(200);
   });
 
-  it("answers 404 bulk-assigning a template owned by another coach", async () => {
+  it('answers 404 bulk-assigning a template owned by another coach', async () => {
     const coach = await registerCoach(app, { email: 'bulk-owner@ironforge.test', slug: 'bulk-owner' });
     const otherCoach = await registerCoach(app, { email: 'bulk-other@ironforge.test', slug: 'bulk-other' });
     const athlete = await registerAthlete(app, { email: 'bulk-other-athlete@ironforge.test' });

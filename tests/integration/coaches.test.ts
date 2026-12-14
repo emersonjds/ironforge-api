@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { desc, eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
 import { coachPaymentAudit } from '../../src/shared/db/schema/index.js';
 import { bearer, createTestApp, registerCoach } from '../helpers/app.js';
 

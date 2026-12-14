@@ -37,7 +37,12 @@ const envSchema = z
     CORS_ORIGINS: z
       .string()
       .default('')
-      .transform((value) => value.split(',').map((origin) => origin.trim()).filter(Boolean)),
+      .transform((value) =>
+        value
+          .split(',')
+          .map((origin) => origin.trim())
+          .filter(Boolean),
+      ),
     /**
      * Which proxies in front of the container are trusted for `X-Forwarded-For`.
      * Rate limiting keys on `request.ip`; left empty behind a platform edge,

@@ -3,7 +3,7 @@ import type { AuthenticatedUser } from '../../shared/auth/guard.js';
 import type { Database } from '../../shared/db/client.js';
 import { AppError, ConflictError, NotFoundError } from '../../shared/http/errors.js';
 import type { Storage } from '../../shared/storage/s3.js';
-import { withTenant, type Transaction } from '../../shared/tenancy/with-tenant.js';
+import { type Transaction, withTenant } from '../../shared/tenancy/with-tenant.js';
 import type { MeasurementsRepository, PhotoRecord } from './repository.js';
 import type { CreateMeasurementBody, CreatePhotoUploadBody, UpdateMeasurementBody } from './schema.js';
 
@@ -29,11 +29,7 @@ export function createMeasurementsService(deps: {
 
   function requireStorage(): Storage {
     if (!storage) {
-      throw new AppError(
-        503,
-        'STORAGE_UNAVAILABLE',
-        'Object storage is not configured on this environment.',
-      );
+      throw new AppError(503, 'STORAGE_UNAVAILABLE', 'Object storage is not configured on this environment.');
     }
 
     return storage;

@@ -53,11 +53,7 @@ export function createPlanTemplatesRepository() {
         .select()
         .from(planTemplates)
         .where(
-          and(
-            eq(planTemplates.id, id),
-            eq(planTemplates.coachId, coachId),
-            isNull(planTemplates.deletedAt),
-          ),
+          and(eq(planTemplates.id, id), eq(planTemplates.coachId, coachId), isNull(planTemplates.deletedAt)),
         )
         .limit(1);
 
@@ -96,10 +92,7 @@ export function createPlanTemplatesRepository() {
     },
 
     async softDelete(tx: Transaction, id: string) {
-      await tx
-        .update(planTemplates)
-        .set({ deletedAt: new Date() })
-        .where(eq(planTemplates.id, id));
+      await tx.update(planTemplates).set({ deletedAt: new Date() }).where(eq(planTemplates.id, id));
     },
 
     async findVisibleExerciseIds(tx: Transaction, coachId: string, ids: string[]) {

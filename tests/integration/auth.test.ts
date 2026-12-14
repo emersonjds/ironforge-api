@@ -209,7 +209,10 @@ describe('auth', () => {
   });
 
   it('rotates a refresh token exactly once under concurrent requests', async () => {
-    const session = await registerCoach(app, { email: 'concurrent@ironforge.test', slug: 'concurrent-coach' });
+    const session = await registerCoach(app, {
+      email: 'concurrent@ironforge.test',
+      slug: 'concurrent-coach',
+    });
 
     const [first, second] = await Promise.all([
       app.inject({ method: 'POST', url: '/auth/refresh', payload: { refreshToken: session.refreshToken } }),

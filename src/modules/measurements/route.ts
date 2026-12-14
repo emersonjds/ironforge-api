@@ -130,11 +130,7 @@ export const measurementsRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request, reply) => {
-      const ticket = await service.createPhotoUpload(
-        requireCoach(request),
-        request.params.id,
-        request.body,
-      );
+      const ticket = await service.createPhotoUpload(requireCoach(request), request.params.id, request.body);
 
       return reply.status(201).send(ticket);
     },
