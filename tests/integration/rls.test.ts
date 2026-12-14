@@ -1,7 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp } from '../helpers/app.js';
-import { withTenant } from '../../src/shared/tenancy/with-tenant.js';
+import { withTenant, type Transaction } from '../../src/shared/tenancy/with-tenant.js';
+import { createVideosRepository } from '../../src/modules/videos/repository.js';
+import { createVideosService } from '../../src/modules/videos/service.js';
+import { videos } from '../../src/shared/db/schema/index.js';
 
 const { app, db } = await createTestApp();
 
@@ -93,6 +96,44 @@ describe('row level security', () => {
     `);
 
     expect(rows.map((row) => row.relname)).toEqual([]);
+  });
+
+  describe('videos', () => {
+    beforeEach(async () => {
+      await db.execute(sql`
+        insert into videos (title, source, status, coach_id) values
+          ('Catalog squat', 'youtube', 'ready', null),
+          ('A squat', 'youtube', 'ready', ${COACH_A}::uuid),
+          ('B squat', 'youtube', 'ready', ${COACH_B}::uuid)
+      `);
+    });
+
+    it('shows the catalog and own videos but hides another coach video on an unfiltered query', async () => {
+      const rows = await withTenant(db, COACH_B, (tx) =>
+        tx.execute<{ title: string }>(sql`select title from videos order by title`),
+      );
+
+      expect(rows.map((row) => row.title)).toEqual(['B squat', 'Catalog squat']);
+    });
+
+    it('runs the videos service inside the tenant so an unfiltered repository read stays scoped', async () => {
+      const service = createVideosService({
+        db,
+        repository: {
+          ...createVideosRepository(),
+          list: async (tx: Transaction) => {
+            const items = await tx.select().from(videos).orderBy(videos.title);
+            return { items, total: items.length };
+          },
+        },
+        storage: null,
+        athletes: { getOwnProfile: async () => ({ gender: null, videoPerformerPref: 'any' }) },
+      });
+
+      const page = await service.list(COACH_A, { limit: 50, offset: 0 });
+
+      expect(page.items.map((video) => video.title)).toEqual(['A squat', 'Catalog squat']);
+    });
   });
 
   it('keeps the api answering while the policies are in force', async () => {
