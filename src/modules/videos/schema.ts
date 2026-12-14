@@ -72,6 +72,7 @@ export const updateVideoBodySchema = z
 export const listVideosQuerySchema = z.object({
   status: videoStatusSchema.optional(),
   source: videoSourceSchema.optional(),
+  owner: z.enum(['mine', 'catalog']).optional(),
   performerGender: performerGenderSchema.optional(),
   search: z.string().min(1).max(80).optional(),
   linkedToExerciseId: z.uuid().optional(),

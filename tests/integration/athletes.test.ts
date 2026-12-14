@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { athleteProfiles, coachAthleteRelations } from '../../src/shared/db/schema/index.js';
+import { athleteProfiles, coachAthleteRelations, users } from '../../src/shared/db/schema/index.js';
 import { bearer, createTestApp, registerAthlete, registerCoach } from '../helpers/app.js';
 
 const { app, db } = await createTestApp();
@@ -41,9 +41,10 @@ describe('athletes', () => {
     });
 
     expect(list.statusCode).toBe(200);
-    expect(list.json()).toMatchObject([
-      { id: athlete.user.id, email: 'athlete@ironforge.test', status: 'active' },
-    ]);
+    expect(list.json()).toMatchObject({
+      items: [{ id: athlete.user.id, email: 'athlete@ironforge.test', status: 'active' }],
+      total: 1,
+    });
   });
 
   it('filters the athlete list by status', async () => {
@@ -61,8 +62,150 @@ describe('athletes', () => {
       headers: bearer(coach.accessToken),
     });
 
-    expect(active.json()).toHaveLength(1);
-    expect(pending.json()).toHaveLength(0);
+    expect(active.json().items).toHaveLength(1);
+    expect(pending.json()).toEqual({ items: [], total: 0 });
+  });
+
+  describe('list paging and search', () => {
+    const listNames = async (token: string, query: string) => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/athletes${query}`,
+        headers: bearer(token),
+      });
+      const body: { items: { displayName: string }[]; total: number } = response.json();
+      return { names: body.items.map((athlete) => athlete.displayName), total: body.total };
+    };
+
+    const seedRoster = async () => {
+      const coach = await registerCoach(app);
+      await inviteAndRegisterAthlete(coach.accessToken, { email: 'carla@ironforge.test', displayName: 'Carla' });
+      await inviteAndRegisterAthlete(coach.accessToken, { email: 'ana@ironforge.test', displayName: 'Ana' });
+      await inviteAndRegisterAthlete(coach.accessToken, { email: 'bia@gym.test', displayName: '100% Bia' });
+      return coach;
+    };
+
+    it('returns the default page ordered by display name with the total', async () => {
+      const coach = await seedRoster();
+
+      expect(await listNames(coach.accessToken, '')).toEqual({ names: ['100% Bia', 'Ana', 'Carla'], total: 3 });
+    });
+
+    it('applies limit and offset while keeping the total', async () => {
+      const coach = await seedRoster();
+
+      expect(await listNames(coach.accessToken, '?limit=1&offset=1')).toEqual({ names: ['Ana'], total: 3 });
+    });
+
+    it('searches case-insensitively by name and by email', async () => {
+      const coach = await seedRoster();
+
+      expect(await listNames(coach.accessToken, '?q=%20carLA%20')).toEqual({ names: ['Carla'], total: 1 });
+      expect(await listNames(coach.accessToken, '?q=GYM.test')).toEqual({ names: ['100% Bia'], total: 1 });
+    });
+
+    it('treats % and _ in q literally', async () => {
+      const coach = await seedRoster();
+
+      expect(await listNames(coach.accessToken, '?q=0%25')).toEqual({ names: ['100% Bia'], total: 1 });
+      expect(await listNames(coach.accessToken, '?q=%25')).toEqual({ names: ['100% Bia'], total: 1 });
+      expect(await listNames(coach.accessToken, '?q=_')).toEqual({ names: [], total: 0 });
+    });
+
+    it('combines status and q', async () => {
+      const coach = await seedRoster();
+
+      expect(await listNames(coach.accessToken, '?status=active&q=ana')).toEqual({ names: ['Ana'], total: 1 });
+      expect(await listNames(coach.accessToken, '?status=pending&q=ana')).toEqual({ names: [], total: 0 });
+    });
+
+    it("never lists another coach's athletes", async () => {
+      await seedRoster();
+      const otherCoach = await registerCoach(app, { email: 'other-coach@ironforge.test', slug: 'other-coach' });
+
+      expect(await listNames(otherCoach.accessToken, '?q=ana')).toEqual({ names: [], total: 0 });
+    });
+
+    const updateAthleteByEmail = async (
+      email: string,
+      changes: { status?: 'pending' | 'terminated'; goal?: 'strength' | 'cutting' },
+    ) => {
+      const [athlete] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+      if (changes.status) {
+        await db
+          .update(coachAthleteRelations)
+          .set({ status: changes.status })
+          .where(eq(coachAthleteRelations.athleteId, athlete!.id));
+      }
+      if (changes.goal) {
+        await db.update(athleteProfiles).set({ goal: changes.goal }).where(eq(athleteProfiles.userId, athlete!.id));
+      }
+    };
+
+    it("counts only the caller's roster when both coaches have athletes", async () => {
+      await seedRoster();
+      const otherCoach = await registerCoach(app, { email: 'other-coach@ironforge.test', slug: 'other-coach' });
+      await inviteAndRegisterAthlete(otherCoach.accessToken, { email: 'dora@ironforge.test', displayName: 'Dora' });
+
+      expect(await listNames(otherCoach.accessToken, '')).toEqual({ names: ['Dora'], total: 1 });
+      expect(await listNames(otherCoach.accessToken, '?limit=1&offset=5')).toEqual({ names: [], total: 1 });
+    });
+
+    it('keeps the total on an empty page beyond the end', async () => {
+      const coach = await seedRoster();
+
+      expect(await listNames(coach.accessToken, '?offset=10')).toEqual({ names: [], total: 3 });
+    });
+
+    it('treats a backslash in q literally', async () => {
+      const coach = await seedRoster();
+
+      expect(await listNames(coach.accessToken, '?q=%5C')).toEqual({ names: [], total: 0 });
+    });
+
+    it('filters by several statuses at once', async () => {
+      const coach = await seedRoster();
+      await updateAthleteByEmail('carla@ironforge.test', { status: 'terminated' });
+      await updateAthleteByEmail('ana@ironforge.test', { status: 'pending' });
+
+      expect(await listNames(coach.accessToken, '?status=active&status=pending')).toEqual({
+        names: ['100% Bia', 'Ana'],
+        total: 2,
+      });
+      expect(await listNames(coach.accessToken, '?status=terminated')).toEqual({ names: ['Carla'], total: 1 });
+    });
+
+    it('filters by goal, alone and with q', async () => {
+      const coach = await seedRoster();
+      await updateAthleteByEmail('ana@ironforge.test', { goal: 'strength' });
+      await updateAthleteByEmail('carla@ironforge.test', { goal: 'cutting' });
+
+      expect(await listNames(coach.accessToken, '?goal=strength')).toEqual({ names: ['Ana'], total: 1 });
+      expect(await listNames(coach.accessToken, '?goal=cutting&q=a')).toEqual({ names: ['Carla'], total: 1 });
+      expect(await listNames(coach.accessToken, '?goal=strength&q=carla')).toEqual({ names: [], total: 0 });
+    });
+
+    it('rejects an unknown status or goal', async () => {
+      const coach = await registerCoach(app);
+
+      for (const query of ['?status=active&status=bogus', '?goal=bogus']) {
+        const response = await app.inject({ method: 'GET', url: `/athletes${query}`, headers: bearer(coach.accessToken) });
+        expect(response.statusCode).toBe(422);
+      }
+    });
+
+    it('rejects limit 0 and limit 101', async () => {
+      const coach = await registerCoach(app);
+
+      for (const limit of [0, 101]) {
+        const response = await app.inject({
+          method: 'GET',
+          url: `/athletes?limit=${limit}`,
+          headers: bearer(coach.accessToken),
+        });
+        expect(response.statusCode).toBe(422);
+      }
+    });
   });
 
   it('gets a single athlete of the authenticated coach', async () => {

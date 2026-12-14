@@ -450,6 +450,50 @@ describe('videos', () => {
     });
   });
 
+  it("lists the coach's own videos or the catalog, never another coach's", async () => {
+    const coach = await registerCoach(app);
+    const other = await registerCoach(app, { email: 'other@ironforge.test', slug: 'other-coach' });
+    await app.inject({
+      method: 'POST',
+      url: '/videos/youtube',
+      headers: bearer(coach.accessToken),
+      payload: { url: 'https://youtu.be/rT7DgCr-3pg', title: 'Mine' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/videos/youtube',
+      headers: bearer(other.accessToken),
+      payload: { url: 'https://youtu.be/rT7DgCr-3pg', title: 'Theirs' },
+    });
+    await db.insert(videos).values({
+      coachId: null,
+      source: 'youtube',
+      title: 'Catalog',
+      status: 'ready',
+      youtubeVideoId: 'XSza8hVTlmM',
+    });
+
+    const listTitles = async (query: string) => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/videos?limit=200${query}`,
+        headers: bearer(coach.accessToken),
+      });
+      const body: { items: { title: string; coachId: string | null }[]; total: number } = response.json();
+      return body;
+    };
+
+    const mine = await listTitles('&owner=mine');
+    const catalog = await listTitles('&owner=catalog');
+
+    expect(mine.items.map((video) => video.title)).toEqual(['Mine']);
+    expect(mine.total).toBe(1);
+    expect(catalog.items.map((video) => video.title)).toContain('Catalog');
+    expect(catalog.items.every((video) => video.coachId === null)).toBe(true);
+    expect(catalog.total).toBe(catalog.items.length);
+    expect((await listTitles('')).items.map((video) => video.title)).not.toContain('Theirs');
+  });
+
   it('refuses to change a platform video', async () => {
     const coach = await registerCoach(app);
     const schema = await import('../../src/shared/db/schema/index.js');

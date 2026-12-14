@@ -5,6 +5,7 @@ import { errorResponses } from '../../shared/http/openapi.js';
 import { createAthleteRepository } from './repository.js';
 import {
   athleteListQuerySchema,
+  athleteListResponseSchema,
   athleteMeSchema,
   athleteParamsSchema,
   athleteSchema,
@@ -41,10 +42,10 @@ export const athletesRoutes: FastifyPluginAsyncZod = async (app) => {
         summary: "List the authenticated coach's athletes",
         security: [{ bearerAuth: [] }],
         querystring: athleteListQuerySchema,
-        response: { 200: z.array(athleteSchema), ...errorResponses(401, 403) },
+        response: { 200: athleteListResponseSchema, ...errorResponses(401, 403, 422) },
       },
     },
-    async (request) => service.list(requireCoach(request), request.query.status),
+    async (request) => service.list(requireCoach(request), request.query),
   );
 
   app.get(
