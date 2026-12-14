@@ -57,7 +57,7 @@ type DaySpec = {
 };
 
 type TemplateSpec = {
-  key: 'abcd' | 'full_body' | 'upper_lower';
+  key: 'abcd' | 'full_body' | 'upper_lower' | 'push_pull_legs';
   name: string;
   weeks: number;
   targetLevel: ExperienceLevel;
@@ -215,6 +215,71 @@ const TEMPLATES: TemplateSpec[] = [
           },
           { name: 'Leg press', targetSets: 3, repRangeMin: 8, repRangeMax: 10, restSeconds: 120, targetRir: 1 },
           { name: 'Panturrilha sentado', targetSets: 4, repRangeMin: 12, repRangeMax: 15, restSeconds: 45, targetRir: 1 },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'push_pull_legs',
+    name: 'Push/Pull/Legs — Hipertrofia',
+    weeks: 6,
+    targetLevel: 'intermediate',
+    targetGoal: 'hypertrophy',
+    description: 'Empurrar, puxar e pernas em três dias, volume moderado com progressão de carga.',
+    days: [
+      {
+        slotLabel: 'A',
+        slotIndex: 0,
+        name: 'Push',
+        targetDaysOfWeek: [1],
+        exercises: [
+          {
+            name: 'Supino reto com halteres',
+            targetSets: 4,
+            repRangeMin: 6,
+            repRangeMax: 10,
+            restSeconds: 120,
+            targetRir: 2,
+            coachNote: 'Escápulas encaixadas no banco durante toda a série.',
+          },
+          { name: 'Desenvolvimento com halteres', targetSets: 3, repRangeMin: 8, repRangeMax: 12, restSeconds: 90, targetRir: 2 },
+          { name: 'Voador peck deck', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
+          { name: 'Elevação lateral no cabo', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
+          { name: 'Tríceps corda na polia', targetSets: 3, repRangeMin: 10, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
+        ],
+      },
+      {
+        slotLabel: 'B',
+        slotIndex: 1,
+        name: 'Pull',
+        targetDaysOfWeek: [3],
+        exercises: [
+          { name: 'Barra fixa pronada', targetSets: 4, repRangeMin: 6, repRangeMax: 10, restSeconds: 120, targetRir: 2 },
+          { name: 'Remada com apoio no peito', targetSets: 4, repRangeMin: 8, repRangeMax: 12, restSeconds: 90, targetRir: 2 },
+          { name: 'Puxada unilateral no pulley', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 75, targetRir: 2 },
+          { name: 'Crucifixo inverso na polia', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
+          { name: 'Rosca alternada com halteres', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 60, targetRir: 1 },
+        ],
+      },
+      {
+        slotLabel: 'C',
+        slotIndex: 2,
+        name: 'Legs',
+        targetDaysOfWeek: [5],
+        exercises: [
+          {
+            name: 'Agachamento no hack',
+            targetSets: 4,
+            repRangeMin: 8,
+            repRangeMax: 12,
+            restSeconds: 120,
+            targetRir: 2,
+            coachNote: 'Amplitude completa, sem tirar o quadril do encosto.',
+          },
+          { name: 'Levantamento terra romeno com halteres', targetSets: 3, repRangeMin: 8, repRangeMax: 10, restSeconds: 90, targetRir: 2 },
+          { name: 'Cadeira extensora', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
+          { name: 'Mesa flexora', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 60, targetRir: 1 },
+          { name: 'Panturrilha no leg press', targetSets: 4, repRangeMin: 12, repRangeMax: 20, restSeconds: 45, targetRir: 1 },
         ],
       },
     ],
