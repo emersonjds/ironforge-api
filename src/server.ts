@@ -3,7 +3,7 @@ import { createDatabase } from './shared/db/client.js';
 import { buildApp } from './shared/http/app.js';
 
 const env = loadEnv();
-const { db, client } = createDatabase(env.DATABASE_URL, 10, env.NODE_ENV === 'production');
+const { db, client } = createDatabase(env.DATABASE_URL, 10, env.NODE_ENV === 'production' && env.DATABASE_SSL === 'verify-full');
 const app = await buildApp({ env, db });
 
 const shutdown = async () => {

@@ -48,3 +48,17 @@ describe('loadEnv JWT_SECRET validation', () => {
     ).not.toThrow();
   });
 });
+
+describe('loadEnv DATABASE_SSL', () => {
+  it('verifies the certificate by default', () => {
+    expect(envWith({}).DATABASE_SSL).toBe('verify-full');
+  });
+
+  it('can turn TLS off for a private network database', () => {
+    expect(envWith({ DATABASE_SSL: 'disable' }).DATABASE_SSL).toBe('disable');
+  });
+
+  it('rejects any other mode', () => {
+    expect(() => envWith({ DATABASE_SSL: 'require' })).toThrow();
+  });
+});

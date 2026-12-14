@@ -11,6 +11,7 @@ A plataforma constrói a imagem a partir do `Dockerfile` na raiz (multi-stage: b
 | Variável | Obrigatória | O que é |
 |---|---|---|
 | `DATABASE_URL` | sim | Connection string do Postgres (`postgres://user:pass@host:5432/db`). |
+| `DATABASE_SSL` | não | Default `verify-full` (TLS com certificado e hostname verificados). Use `disable` só quando o banco é alcançado por rede privada criptografada, como `postgres.railway.internal` no Railway, cujo Postgres não serve TLS na rede interna. |
 | `JWT_SECRET` | sim | Segredo dos tokens de acesso/refresh. Mínimo 32 caracteres, gere um valor novo por ambiente (nunca reaproveite o de dev). |
 | `PORT` | não | A plataforma injeta essa variável sozinha (Railway, Render e Fly todas fazem isso); o servidor já escuta em `process.env.PORT`. Não defina manualmente a menos que a plataforma exija. |
 | `HOST` | não | Default `0.0.0.0`, já correto para container. Não mude. |
