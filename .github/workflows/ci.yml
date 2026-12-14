@@ -73,7 +73,7 @@ jobs:
 
       - run: npm run typecheck
 
-      - run: npm run lint
+      - run: npx biome ci .
 
       - run: npm run db:migrate
 
