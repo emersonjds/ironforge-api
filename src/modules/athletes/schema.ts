@@ -11,6 +11,9 @@ import {
 
 export const athleteListQuerySchema = z.object({
   status: relationStatusSchema.optional(),
+  q: z.string().trim().min(1).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
 });
 
 export const athleteSchema = z.object({
@@ -26,6 +29,11 @@ export const athleteSchema = z.object({
   restrictions: z.array(z.string()),
   startedAt: z.date(),
   terminatedAt: z.date().nullable(),
+});
+
+export const athleteListResponseSchema = z.object({
+  items: z.array(athleteSchema),
+  total: z.number().int(),
 });
 
 export const athleteParamsSchema = z.object({ id: z.uuid() });

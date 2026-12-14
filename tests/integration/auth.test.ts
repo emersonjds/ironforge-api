@@ -156,7 +156,7 @@ describe('auth', () => {
       url: '/athletes',
       headers: bearer(coach.accessToken),
     });
-    expect(athletes.json()).toHaveLength(1);
+    expect(athletes.json().total).toBe(1);
   });
 
   it('rejects registering with an email that does not match the invite', async () => {
