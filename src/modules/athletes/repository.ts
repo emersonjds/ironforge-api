@@ -143,7 +143,15 @@ export function createAthleteRepository() {
       return row?.count ?? 0;
     },
 
-    async findActiveCoachPayment(tx: Db, athleteId: string) {
+    async findActiveCoachId(db: Db, athleteId: string) {
+      const [row] = await db.execute<{ coachId: string | null }>(
+        sql`select athlete_active_coach_id(${athleteId}::uuid) as "coachId"`,
+      );
+
+      return row?.coachId ?? null;
+    },
+
+    async findCoachPayment(tx: Db, coachId: string) {
       const [row] = await tx
         .select({
           coachDisplayName: users.displayName,
@@ -152,15 +160,9 @@ export function createAthleteRepository() {
           monthlyPriceCents: coachProfiles.monthlyPriceCents,
           paymentNotes: coachProfiles.paymentNotes,
         })
-        .from(coachAthleteRelations)
-        .innerJoin(coachProfiles, eq(coachProfiles.userId, coachAthleteRelations.coachId))
+        .from(coachProfiles)
         .innerJoin(users, eq(users.id, coachProfiles.userId))
-        .where(
-          and(
-            eq(coachAthleteRelations.athleteId, athleteId),
-            eq(coachAthleteRelations.status, 'active'),
-          ),
-        )
+        .where(eq(coachProfiles.userId, coachId))
         .limit(1);
 
       return row;
