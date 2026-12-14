@@ -15,7 +15,8 @@ import { createExercisesService } from './service.js';
 
 export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
   const service = createExercisesService({
-    repository: createExercisesRepository(app.db),
+    db: app.db,
+    repository: createExercisesRepository(),
   });
 
   app.get(
