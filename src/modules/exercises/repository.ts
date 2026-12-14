@@ -1,9 +1,9 @@
 import { and, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
-import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 import { exercises } from '../../shared/db/schema/index.js';
-import { GLOBAL_EXERCISES } from './seed.js';
+import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 import type { CreateExerciseBody, ListExercisesQuery, UpdateExerciseBody } from './schema.js';
+import { GLOBAL_EXERCISES } from './seed.js';
 
 type Db = Database | Transaction;
 
@@ -108,7 +108,9 @@ export function createExercisesRepository() {
           and(
             eq(exercises.id, id),
             isNull(exercises.deletedAt),
-            coachId ? or(isNull(exercises.ownerCoachId), eq(exercises.ownerCoachId, coachId)) : isNull(exercises.ownerCoachId),
+            coachId
+              ? or(isNull(exercises.ownerCoachId), eq(exercises.ownerCoachId, coachId))
+              : isNull(exercises.ownerCoachId),
           ),
         )
         .limit(1);

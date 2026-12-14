@@ -56,7 +56,7 @@ npm run test
 |---|---|
 | `npm run dev` | Sobe a API com reload |
 | `npm run typecheck` | Checagem de tipos |
-| `npm run lint` | ESLint |
+| `npm run lint` | Biome (lint, format, imports) |
 | `npm run test` | Testes de integração contra Postgres real |
 | `npm run test:coverage` | Testes com relatório de cobertura |
 | `npm run db:generate` | Gera migration a partir do schema Drizzle |
@@ -64,6 +64,7 @@ npm run test
 | `npm run db:seed` | Popula o catálogo global de exercícios |
 | `npm run db:seed:videos` | Vincula os vídeos de demonstração ao catálogo |
 | `npm run db:seed:demo` | Cria o roster de demonstração completo (personal, alunos, fichas, histórico, vídeos) |
+| `npm run smoke:pilot` | Smoke ponta a ponta contra o piloto (`SMOKE_API_URL`, `SMOKE_COACH_EMAIL`, `SMOKE_ATHLETE_EMAIL`, `SMOKE_PASSWORD`); apaga o que cria |
 | `npm run check:storage` | Testa upload e download assinados contra o storage |
 | `npm run db:studio` | Drizzle Studio |
 | `npm run openapi:generate` | Regenera `docs/openapi.json` |

@@ -12,9 +12,9 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import { registerModules } from '../../modules/index.js';
 import type { Env } from '../config/env.js';
 import type { Database } from '../db/client.js';
-import { registerModules } from '../../modules/index.js';
 import { AppError } from './errors.js';
 
 export type AppDeps = { env: Env; db: Database; logStream?: { write: (line: string) => void } };
@@ -139,16 +139,49 @@ export async function buildApp({ env, db, logStream }: AppDeps) {
       },
       servers: [{ url: `http://localhost:${env.PORT}` }],
       tags: [
-        { name: 'auth', description: 'Registration, login and token lifecycle. Shared by the coach panel and the athlete app.' },
-        { name: 'coaches', description: "The coach's own profile and public page. Coach panel only, except the public-by-slug lookup." },
-        { name: 'athletes', description: "A coach's roster and athlete invites, plus the athlete's own coach payment details." },
-        { name: 'exercises', description: 'The exercise catalog, global and coach-owned. Shared by the coach panel and the athlete app.' },
-        { name: 'plan-templates', description: 'Reusable training plan templates authored by a coach. Coach panel only.' },
-        { name: 'assignments', description: 'Plan templates assigned to athletes as frozen snapshots. Shared: coaches manage them, athletes read their own.' },
-        { name: 'sessions', description: 'Training sessions, logged sets, and load history. Primarily the athlete app; coaches read their athletes\' data.' },
+        {
+          name: 'auth',
+          description:
+            'Registration, login and token lifecycle. Shared by the coach panel and the athlete app.',
+        },
+        {
+          name: 'coaches',
+          description:
+            "The coach's own profile and public page. Coach panel only, except the public-by-slug lookup.",
+        },
+        {
+          name: 'athletes',
+          description: "A coach's roster and athlete invites, plus the athlete's own coach payment details.",
+        },
+        {
+          name: 'exercises',
+          description:
+            'The exercise catalog, global and coach-owned. Shared by the coach panel and the athlete app.',
+        },
+        {
+          name: 'plan-templates',
+          description: 'Reusable training plan templates authored by a coach. Coach panel only.',
+        },
+        {
+          name: 'assignments',
+          description:
+            'Plan templates assigned to athletes as frozen snapshots. Shared: coaches manage them, athletes read their own.',
+        },
+        {
+          name: 'sessions',
+          description:
+            "Training sessions, logged sets, and load history. Primarily the athlete app; coaches read their athletes' data.",
+        },
         { name: 'videos', description: 'Exercise demo videos and uploads. Coach panel only.' },
-        { name: 'diets', description: 'Free-text diet templates assigned to athletes as frozen snapshots. Coaches write them, athletes read their own.' },
-        { name: 'notifications', description: "The coach panel's notification feed, fed by athlete activity. Coach panel only." },
+        {
+          name: 'diets',
+          description:
+            'Free-text diet templates assigned to athletes as frozen snapshots. Coaches write them, athletes read their own.',
+        },
+        {
+          name: 'notifications',
+          description: "The coach panel's notification feed, fed by athlete activity. Coach panel only.",
+        },
       ],
       components: {
         securitySchemes: {

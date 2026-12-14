@@ -7,7 +7,7 @@ import {
   NotFoundError,
   UnauthorizedError,
 } from '../../shared/http/errors.js';
-import { InviteAlreadyAcceptedError, type AuthRepository, type UserRecord } from './repository.js';
+import { type AuthRepository, InviteAlreadyAcceptedError, type UserRecord } from './repository.js';
 import type { AuthenticatedUserView, InvitePreview, LoginBody, RegisterBody } from './schema.js';
 
 const DUMMY_PASSWORD_HASH = await hashPassword(randomBytes(32).toString('hex'));
@@ -184,10 +184,7 @@ export function createAuthService(deps: {
       const user = await repository.findUserByEmail(body.email);
 
       if (user?.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-        throw new UnauthorizedError(
-          'ACCOUNT_LOCKED',
-          'Too many failed attempts. Try again later.',
-        );
+        throw new UnauthorizedError('ACCOUNT_LOCKED', 'Too many failed attempts. Try again later.');
       }
 
       const valid = await verifyPassword(user?.passwordHash ?? DUMMY_PASSWORD_HASH, body.password);

@@ -58,24 +58,21 @@ export const coachProfiles = pgTable(
   (table) => [uniqueIndex('coach_profiles_slug_unique').on(table.slug)],
 );
 
-export const athleteProfiles = pgTable(
-  'athlete_profiles',
-  {
-    userId: uuid('user_id')
-      .primaryKey()
-      .references(() => users.id, { onDelete: 'restrict' }),
-    goal: goalEnum('goal').notNull().default('hypertrophy'),
-    experienceLevel: experienceEnum('experience_level').notNull().default('intermediate'),
-    unitSystem: unitSystemEnum('unit_system').notNull().default('kg'),
-    bodyweightKg: numeric('bodyweight_kg', { precision: 5, scale: 2, mode: 'number' }),
-    restrictions: text('restrictions').array().notNull().default(sql`'{}'`),
-    gender: athleteGenderEnum('gender'),
-    videoPerformerPref: videoPerformerPrefEnum('video_performer_pref').notNull().default('any'),
-    onboardingCompleted: boolean('onboarding_completed').notNull().default(false),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-);
+export const athleteProfiles = pgTable('athlete_profiles', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  goal: goalEnum('goal').notNull().default('hypertrophy'),
+  experienceLevel: experienceEnum('experience_level').notNull().default('intermediate'),
+  unitSystem: unitSystemEnum('unit_system').notNull().default('kg'),
+  bodyweightKg: numeric('bodyweight_kg', { precision: 5, scale: 2, mode: 'number' }),
+  restrictions: text('restrictions').array().notNull().default(sql`'{}'`),
+  gender: athleteGenderEnum('gender'),
+  videoPerformerPref: videoPerformerPrefEnum('video_performer_pref').notNull().default('any'),
+  onboardingCompleted: boolean('onboarding_completed').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const coachAthleteRelations = pgTable(
   'coach_athlete_relations',

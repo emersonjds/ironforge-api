@@ -3,7 +3,7 @@ import { BadRequestError, NotFoundError } from '../../shared/http/errors.js';
 import { withTenant } from '../../shared/tenancy/with-tenant.js';
 // Same bulk-assign ceiling the plan template flow already enforces; one cap for the platform.
 import { MAX_BULK_ATHLETES } from '../assignments/service.js';
-import type { DietTemplateRecord, DietsRepository, NewAssignedDietInput } from './repository.js';
+import type { DietsRepository, DietTemplateRecord, NewAssignedDietInput } from './repository.js';
 import type {
   AssignDietBody,
   BulkAssignDietBody,
@@ -126,9 +126,7 @@ export function createDietsService(deps: { db: Database; repository: DietsReposi
           );
         }
 
-        const inputs = uniqueAthleteIds.map((athleteId) =>
-          toAssignedDietInput(coachId, athleteId, template),
-        );
+        const inputs = uniqueAthleteIds.map((athleteId) => toAssignedDietInput(coachId, athleteId, template));
 
         return repository.insertMany(tx, inputs);
       });

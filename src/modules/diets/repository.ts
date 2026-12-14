@@ -52,11 +52,7 @@ export function createDietsRepository() {
         .select()
         .from(dietTemplates)
         .where(
-          and(
-            eq(dietTemplates.id, id),
-            eq(dietTemplates.coachId, coachId),
-            isNull(dietTemplates.deletedAt),
-          ),
+          and(eq(dietTemplates.id, id), eq(dietTemplates.coachId, coachId), isNull(dietTemplates.deletedAt)),
         )
         .limit(1);
 
@@ -83,10 +79,7 @@ export function createDietsRepository() {
     },
 
     async softDelete(tx: Transaction, id: string) {
-      await tx
-        .update(dietTemplates)
-        .set({ deletedAt: new Date() })
-        .where(eq(dietTemplates.id, id));
+      await tx.update(dietTemplates).set({ deletedAt: new Date() }).where(eq(dietTemplates.id, id));
     },
 
     async findActiveAthleteIds(tx: Transaction, coachId: string, athleteIds: string[]) {

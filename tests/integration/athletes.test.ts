@@ -79,7 +79,10 @@ describe('athletes', () => {
 
     const seedRoster = async () => {
       const coach = await registerCoach(app);
-      await inviteAndRegisterAthlete(coach.accessToken, { email: 'carla@ironforge.test', displayName: 'Carla' });
+      await inviteAndRegisterAthlete(coach.accessToken, {
+        email: 'carla@ironforge.test',
+        displayName: 'Carla',
+      });
       await inviteAndRegisterAthlete(coach.accessToken, { email: 'ana@ironforge.test', displayName: 'Ana' });
       await inviteAndRegisterAthlete(coach.accessToken, { email: 'bia@gym.test', displayName: '100% Bia' });
       return coach;
@@ -88,7 +91,10 @@ describe('athletes', () => {
     it('returns the default page ordered by display name with the total', async () => {
       const coach = await seedRoster();
 
-      expect(await listNames(coach.accessToken, '')).toEqual({ names: ['100% Bia', 'Ana', 'Carla'], total: 3 });
+      expect(await listNames(coach.accessToken, '')).toEqual({
+        names: ['100% Bia', 'Ana', 'Carla'],
+        total: 3,
+      });
     });
 
     it('applies limit and offset while keeping the total', async () => {
@@ -115,13 +121,19 @@ describe('athletes', () => {
     it('combines status and q', async () => {
       const coach = await seedRoster();
 
-      expect(await listNames(coach.accessToken, '?status=active&q=ana')).toEqual({ names: ['Ana'], total: 1 });
+      expect(await listNames(coach.accessToken, '?status=active&q=ana')).toEqual({
+        names: ['Ana'],
+        total: 1,
+      });
       expect(await listNames(coach.accessToken, '?status=pending&q=ana')).toEqual({ names: [], total: 0 });
     });
 
     it("never lists another coach's athletes", async () => {
       await seedRoster();
-      const otherCoach = await registerCoach(app, { email: 'other-coach@ironforge.test', slug: 'other-coach' });
+      const otherCoach = await registerCoach(app, {
+        email: 'other-coach@ironforge.test',
+        slug: 'other-coach',
+      });
 
       expect(await listNames(otherCoach.accessToken, '?q=ana')).toEqual({ names: [], total: 0 });
     });
@@ -138,14 +150,23 @@ describe('athletes', () => {
           .where(eq(coachAthleteRelations.athleteId, athlete!.id));
       }
       if (changes.goal) {
-        await db.update(athleteProfiles).set({ goal: changes.goal }).where(eq(athleteProfiles.userId, athlete!.id));
+        await db
+          .update(athleteProfiles)
+          .set({ goal: changes.goal })
+          .where(eq(athleteProfiles.userId, athlete!.id));
       }
     };
 
     it("counts only the caller's roster when both coaches have athletes", async () => {
       await seedRoster();
-      const otherCoach = await registerCoach(app, { email: 'other-coach@ironforge.test', slug: 'other-coach' });
-      await inviteAndRegisterAthlete(otherCoach.accessToken, { email: 'dora@ironforge.test', displayName: 'Dora' });
+      const otherCoach = await registerCoach(app, {
+        email: 'other-coach@ironforge.test',
+        slug: 'other-coach',
+      });
+      await inviteAndRegisterAthlete(otherCoach.accessToken, {
+        email: 'dora@ironforge.test',
+        displayName: 'Dora',
+      });
 
       expect(await listNames(otherCoach.accessToken, '')).toEqual({ names: ['Dora'], total: 1 });
       expect(await listNames(otherCoach.accessToken, '?limit=1&offset=5')).toEqual({ names: [], total: 1 });
@@ -172,7 +193,10 @@ describe('athletes', () => {
         names: ['100% Bia', 'Ana'],
         total: 2,
       });
-      expect(await listNames(coach.accessToken, '?status=terminated')).toEqual({ names: ['Carla'], total: 1 });
+      expect(await listNames(coach.accessToken, '?status=terminated')).toEqual({
+        names: ['Carla'],
+        total: 1,
+      });
     });
 
     it('filters by goal, alone and with q', async () => {
@@ -189,7 +213,11 @@ describe('athletes', () => {
       const coach = await registerCoach(app);
 
       for (const query of ['?status=active&status=bogus', '?goal=bogus']) {
-        const response = await app.inject({ method: 'GET', url: `/athletes${query}`, headers: bearer(coach.accessToken) });
+        const response = await app.inject({
+          method: 'GET',
+          url: `/athletes${query}`,
+          headers: bearer(coach.accessToken),
+        });
         expect(response.statusCode).toBe(422);
       }
     });
@@ -490,7 +518,12 @@ describe('athletes', () => {
         method: 'PATCH',
         url: '/coaches/me',
         headers: bearer(coach.accessToken),
-        payload: { pixKey: 'coach@ironforge.test', pixKeyType: 'email', monthlyPriceCents: 25000, paymentNotes: 'Pix até dia 5' },
+        payload: {
+          pixKey: 'coach@ironforge.test',
+          pixKeyType: 'email',
+          monthlyPriceCents: 25000,
+          paymentNotes: 'Pix até dia 5',
+        },
       });
       const { athlete } = await inviteAndRegisterAthlete(coach.accessToken);
 

@@ -32,5 +32,7 @@ export function credentialRateLimiters(app: FastifyInstance) {
 }
 
 export function callerRateLimiter(app: FastifyInstance) {
-  return [app.rateLimit({ max: limiterMax(app, MAX_ATTEMPTS_PER_CALLER), timeWindow: AUTH_RATE_LIMIT_WINDOW })];
+  return [
+    app.rateLimit({ max: limiterMax(app, MAX_ATTEMPTS_PER_CALLER), timeWindow: AUTH_RATE_LIMIT_WINDOW }),
+  ];
 }

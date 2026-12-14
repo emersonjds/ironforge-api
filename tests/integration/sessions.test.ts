@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  assignedPlans,
-  coachAthleteRelations,
-  exercises,
-} from '../../src/shared/db/schema/index.js';
+import { assignedPlans, coachAthleteRelations, exercises } from '../../src/shared/db/schema/index.js';
 import { bearer, createTestApp, registerAthlete, registerCoach } from '../helpers/app.js';
 
 const { app, db } = await createTestApp();
@@ -524,7 +520,11 @@ describe('sessions', () => {
     ]);
   });
 
-  async function logSetFor(accessToken: string, exerciseId: string, overrides: Partial<Record<string, unknown>> = {}) {
+  async function logSetFor(
+    accessToken: string,
+    exerciseId: string,
+    overrides: Partial<Record<string, unknown>> = {},
+  ) {
     const start = await app.inject({
       method: 'POST',
       url: '/sessions',
@@ -557,9 +557,12 @@ describe('sessions', () => {
 
     expect(history.statusCode).toBe(200);
     expect(history.json()).toHaveLength(2);
-    expect(history.json().map((entry: { exerciseId: string }) => entry.exerciseId).sort()).toEqual(
-      [bench.id, squat.id].sort(),
-    );
+    expect(
+      history
+        .json()
+        .map((entry: { exerciseId: string }) => entry.exerciseId)
+        .sort(),
+    ).toEqual([bench.id, squat.id].sort());
   });
 
   it('keeps filtering by a single exercise when exerciseId is passed', async () => {

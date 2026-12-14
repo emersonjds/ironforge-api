@@ -1,12 +1,7 @@
 import { and, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
+import { exerciseDemos, exercises, users, videos } from '../../shared/db/schema/index.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
-import {
-  exerciseDemos,
-  exercises,
-  users,
-  videos,
-} from '../../shared/db/schema/index.js';
 import type { ListVideosQuery } from './schema.js';
 
 type Db = Database | Transaction;
@@ -28,7 +23,8 @@ export function createVideosRepository() {
 
       if (query.status) filters.push(eq(videos.status, query.status));
       if (query.source) filters.push(eq(videos.source, query.source));
-      if (query.owner) filters.push(query.owner === 'mine' ? eq(videos.coachId, coachId) : isNull(videos.coachId));
+      if (query.owner)
+        filters.push(query.owner === 'mine' ? eq(videos.coachId, coachId) : isNull(videos.coachId));
       if (query.performerGender) filters.push(eq(videos.performerGender, query.performerGender));
       if (query.search) filters.push(ilike(videos.title, `%${query.search}%`));
       if (query.linkedToExerciseId) {
@@ -158,17 +154,20 @@ export function createVideosRepository() {
 
     async linkDemo(
       tx: Transaction,
-      input: { exerciseId: string; videoId: string; coachId: string; isPrimary: boolean; coachNote: string | null },
+      input: {
+        exerciseId: string;
+        videoId: string;
+        coachId: string;
+        isPrimary: boolean;
+        coachNote: string | null;
+      },
     ) {
       if (input.isPrimary) {
         await tx
           .update(exerciseDemos)
           .set({ isPrimary: false })
           .where(
-            and(
-              eq(exerciseDemos.exerciseId, input.exerciseId),
-              eq(exerciseDemos.coachId, input.coachId),
-            ),
+            and(eq(exerciseDemos.exerciseId, input.exerciseId), eq(exerciseDemos.coachId, input.coachId)),
           );
       }
 

@@ -15,10 +15,7 @@ export function createNotificationsRepository() {
         .select({ coachId: coachAthleteRelations.coachId })
         .from(coachAthleteRelations)
         .where(
-          and(
-            eq(coachAthleteRelations.athleteId, athleteId),
-            eq(coachAthleteRelations.status, 'active'),
-          ),
+          and(eq(coachAthleteRelations.athleteId, athleteId), eq(coachAthleteRelations.status, 'active')),
         )
         .limit(1);
 
