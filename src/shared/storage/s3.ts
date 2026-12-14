@@ -41,6 +41,8 @@ export function resolveStorageClientConfig(env: Env): S3ClientConfig | null {
   };
 }
 
+const HEAD_TIMEOUT_MS = 5000;
+
 export function createStorage(env: Env): Storage | null {
   const config = resolveStorageClientConfig(env);
 
@@ -75,7 +77,9 @@ export function createStorage(env: Env): Storage | null {
 
     async objectSize(key) {
       try {
-        const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+        const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }), {
+          abortSignal: AbortSignal.timeout(HEAD_TIMEOUT_MS),
+        });
 
         return head.ContentLength ?? null;
       } catch {

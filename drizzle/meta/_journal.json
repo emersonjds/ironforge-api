@@ -141,6 +141,13 @@
       "when": 1788220432003,
       "tag": "0019_diets_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797212413872,
+      "tag": "0020_athlete_active_coach",
+      "breakpoints": true
     }
   ]
 }
