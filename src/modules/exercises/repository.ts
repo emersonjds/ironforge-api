@@ -139,10 +139,10 @@ export function createExercisesRepository() {
       const [row] = await db
         .update(exercises)
         .set({ ...body, updatedAt: new Date() })
-        .where(and(eq(exercises.id, id), eq(exercises.ownerCoachId, coachId)))
+        .where(and(eq(exercises.id, id), eq(exercises.ownerCoachId, coachId), isNull(exercises.deletedAt)))
         .returning();
 
-      return row!;
+      return row;
     },
 
     async softDelete(db: Db, coachId: string, id: string) {
