@@ -105,6 +105,7 @@ const now = () => new Date().toISOString();
 const today = now().slice(0, 10);
 
 const cleanups: Array<() => Promise<unknown>> = [];
+const logouts: Array<() => Promise<unknown>> = [];
 
 const runAthlete = async () => {
   const login = await step('athlete login', '/auth/login', {
@@ -128,7 +129,7 @@ const runAthlete = async () => {
   });
   const athlete = refreshed ?? login;
   const token = athlete.accessToken;
-  cleanups.push(() =>
+  logouts.push(() =>
     step('athlete logout', '/auth/logout', {
       method: 'POST',
       token,
@@ -254,7 +255,7 @@ const runCoach = async (athleteRun: Awaited<ReturnType<typeof runAthlete>>) => {
   });
   if (!login) return;
   const token = login.accessToken;
-  cleanups.push(() =>
+  logouts.push(() =>
     step('coach logout', '/auth/logout', {
       method: 'POST',
       token,
@@ -454,7 +455,7 @@ try {
   const athleteRun = await runAthlete();
   await runCoach(athleteRun);
 } finally {
-  for (const cleanup of cleanups) await cleanup();
+  for (const cleanup of [...cleanups, ...logouts]) await cleanup();
 }
 
 process.exit(failureCount > 0 ? 1 : 0);
