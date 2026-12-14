@@ -1,8 +1,11 @@
 import { and, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
+import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 import { exercises } from '../../shared/db/schema/index.js';
 import { GLOBAL_EXERCISES } from './seed.js';
 import type { CreateExerciseBody, ListExercisesQuery, UpdateExerciseBody } from './schema.js';
+
+type Db = Database | Transaction;
 
 export type ExerciseRecord = typeof exercises.$inferSelect;
 
@@ -39,9 +42,9 @@ export async function seedGlobalExercises(db: Database) {
   }
 }
 
-export function createExercisesRepository(db: Database) {
+export function createExercisesRepository() {
   return {
-    async list(coachId: string | null, query: ListExercisesQuery) {
+    async list(db: Db, coachId: string | null, query: ListExercisesQuery) {
       const conditions = [
         isNull(exercises.deletedAt),
         coachId
@@ -97,7 +100,7 @@ export function createExercisesRepository(db: Database) {
       return { items, total: totalRows[0]?.total ?? 0 };
     },
 
-    async findVisibleById(coachId: string | null, id: string) {
+    async findVisibleById(db: Db, coachId: string | null, id: string) {
       const [row] = await db
         .select()
         .from(exercises)
@@ -113,7 +116,7 @@ export function createExercisesRepository(db: Database) {
       return row;
     },
 
-    async findActiveById(id: string) {
+    async findActiveById(db: Db, id: string) {
       const [row] = await db
         .select()
         .from(exercises)
@@ -123,7 +126,7 @@ export function createExercisesRepository(db: Database) {
       return row;
     },
 
-    async create(coachId: string, body: CreateExerciseBody) {
+    async create(db: Db, coachId: string, body: CreateExerciseBody) {
       const [row] = await db
         .insert(exercises)
         .values({ ...body, ownerCoachId: coachId })
@@ -132,18 +135,21 @@ export function createExercisesRepository(db: Database) {
       return row!;
     },
 
-    async update(id: string, body: UpdateExerciseBody) {
+    async update(db: Db, coachId: string, id: string, body: UpdateExerciseBody) {
       const [row] = await db
         .update(exercises)
         .set({ ...body, updatedAt: new Date() })
-        .where(eq(exercises.id, id))
+        .where(and(eq(exercises.id, id), eq(exercises.ownerCoachId, coachId)))
         .returning();
 
       return row!;
     },
 
-    async softDelete(id: string) {
-      await db.update(exercises).set({ deletedAt: new Date() }).where(eq(exercises.id, id));
+    async softDelete(db: Db, coachId: string, id: string) {
+      await db
+        .update(exercises)
+        .set({ deletedAt: new Date() })
+        .where(and(eq(exercises.id, id), eq(exercises.ownerCoachId, coachId)));
     },
   };
 }
