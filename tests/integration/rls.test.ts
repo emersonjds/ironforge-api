@@ -1,7 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp } from '../helpers/app.js';
-import { withTenant } from '../../src/shared/tenancy/with-tenant.js';
+import { withTenant, type Transaction } from '../../src/shared/tenancy/with-tenant.js';
+import { createExercisesRepository } from '../../src/modules/exercises/repository.js';
+import { createExercisesService } from '../../src/modules/exercises/service.js';
+import { exercises } from '../../src/shared/db/schema/index.js';
 
 const { app, db } = await createTestApp();
 
@@ -93,6 +96,42 @@ describe('row level security', () => {
     `);
 
     expect(rows.map((row) => row.relname)).toEqual([]);
+  });
+
+  describe('exercises', () => {
+    beforeEach(async () => {
+      await db.execute(sql`
+        insert into exercises (name, primary_muscle, equipment, movement_pattern, owner_coach_id) values
+          ('Catalog press', 'chest', 'barbell', 'push_h', null),
+          ('A press', 'chest', 'barbell', 'push_h', ${COACH_A}::uuid),
+          ('B press', 'chest', 'barbell', 'push_h', ${COACH_B}::uuid)
+      `);
+    });
+
+    it('shows the catalog and own exercises but hides another coach exercise on an unfiltered query', async () => {
+      const rows = await withTenant(db, COACH_B, (tx) =>
+        tx.execute<{ name: string }>(sql`select name from exercises order by name`),
+      );
+
+      expect(rows.map((row) => row.name)).toEqual(['B press', 'Catalog press']);
+    });
+
+    it('runs the exercises service inside the tenant so an unfiltered repository read stays scoped', async () => {
+      const service = createExercisesService({
+        db,
+        repository: {
+          ...createExercisesRepository(),
+          list: async (tx: Transaction) => {
+            const items = await tx.select().from(exercises).orderBy(exercises.name);
+            return { items, total: items.length };
+          },
+        },
+      });
+
+      const page = await service.list(COACH_A, { limit: 50, offset: 0 });
+
+      expect(page.items.map((exercise) => exercise.name)).toEqual(['A press', 'Catalog press']);
+    });
   });
 
   it('keeps the api answering while the policies are in force', async () => {
