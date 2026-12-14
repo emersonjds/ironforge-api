@@ -19,10 +19,7 @@ describe('global exercise catalog seed', () => {
 
     for (const variation of variations) {
       const [row] = await db.select().from(exercises).where(eq(exercises.name, variation.name));
-      const [base] = await db
-        .select()
-        .from(exercises)
-        .where(eq(exercises.name, variation.baseExerciseName!));
+      const [base] = await db.select().from(exercises).where(eq(exercises.name, variation.baseExerciseName!));
 
       expect(row?.baseExerciseId).toBe(base?.id);
     }

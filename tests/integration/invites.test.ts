@@ -5,7 +5,7 @@ import { loadEnv } from '../../src/shared/config/env.js';
 import { athleteInvites, coachProfiles } from '../../src/shared/db/schema/index.js';
 import { buildApp } from '../../src/shared/http/app.js';
 import { bearer, createTestApp, registerAthlete, registerCoach } from '../helpers/app.js';
-import { TEST_ENV, databaseUrlFor } from '../helpers/env.js';
+import { databaseUrlFor, TEST_ENV } from '../helpers/env.js';
 
 const { app, db } = await createTestApp();
 const { app: limitedApp } = await createTestApp({
@@ -15,7 +15,10 @@ const { app: limitedApp } = await createTestApp({
 
 async function createInvite(payload: { email?: string } = {}) {
   const coach = await registerCoach(app, { displayName: 'Coach Ana' });
-  await db.update(coachProfiles).set({ bio: 'Strength coach' }).where(eq(coachProfiles.userId, coach.user.coachId));
+  await db
+    .update(coachProfiles)
+    .set({ bio: 'Strength coach' })
+    .where(eq(coachProfiles.userId, coach.user.coachId));
   const response = await app.inject({
     method: 'POST',
     url: '/athletes/invites',

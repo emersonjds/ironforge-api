@@ -68,9 +68,7 @@ export function createCoachRepository(db: Database) {
       const [row] = await tx
         .select({ count: sql<number>`count(*)::int` })
         .from(coachAthleteRelations)
-        .where(
-          and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.status, 'active')),
-        );
+        .where(and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.status, 'active')));
 
       return row?.count ?? 0;
     },
@@ -85,9 +83,7 @@ export function createCoachRepository(db: Database) {
       if (Object.keys(profilePatch).length === 0) return;
 
       const touchesPayment =
-        'pixKey' in profilePatch ||
-        'pixKeyType' in profilePatch ||
-        'monthlyPriceCents' in profilePatch;
+        'pixKey' in profilePatch || 'pixKeyType' in profilePatch || 'monthlyPriceCents' in profilePatch;
 
       const [before] = touchesPayment
         ? await tx

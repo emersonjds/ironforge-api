@@ -1,13 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../shared/db/client.js';
-import type { Storage } from '../../shared/storage/s3.js';
-import { withTenant, type Transaction } from '../../shared/tenancy/with-tenant.js';
-import {
-  checkYoutubeEmbeddable,
-  extractYoutubeVideoId,
-  youtubeUrls,
-  type YoutubeCheck,
-} from '../../shared/storage/youtube.js';
 import {
   AppError,
   BadRequestError,
@@ -15,6 +7,14 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../../shared/http/errors.js';
+import type { Storage } from '../../shared/storage/s3.js';
+import {
+  checkYoutubeEmbeddable,
+  extractYoutubeVideoId,
+  type YoutubeCheck,
+  youtubeUrls,
+} from '../../shared/storage/youtube.js';
+import { type Transaction, withTenant } from '../../shared/tenancy/with-tenant.js';
 import type { VideoRecord, VideosRepository } from './repository.js';
 import type {
   CreateUploadBody,
@@ -56,11 +56,7 @@ export function createVideosService(deps: {
 
   function requireStorage(): Storage {
     if (!storage) {
-      throw new AppError(
-        503,
-        'STORAGE_UNAVAILABLE',
-        'Object storage is not configured on this environment.',
-      );
+      throw new AppError(503, 'STORAGE_UNAVAILABLE', 'Object storage is not configured on this environment.');
     }
 
     return storage;
@@ -112,10 +108,7 @@ export function createVideosService(deps: {
     const { row, isPlatform } = await repository.findOwned(tx, coachId, id);
 
     if (isPlatform) {
-      throw new ForbiddenError(
-        'PLATFORM_VIDEO_IMMUTABLE',
-        'Platform catalog videos cannot be changed.',
-      );
+      throw new ForbiddenError('PLATFORM_VIDEO_IMMUTABLE', 'Platform catalog videos cannot be changed.');
     }
 
     if (!row) {
@@ -145,11 +138,9 @@ export function createVideosService(deps: {
       const extension = EXTENSION_BY_MIME[body.contentType.toLowerCase()];
 
       if (!extension) {
-        throw new BadRequestError(
-          'UNSUPPORTED_VIDEO_TYPE',
-          'Supported types are mp4, mov, webm and mkv.',
-          { received: body.contentType },
-        );
+        throw new BadRequestError('UNSUPPORTED_VIDEO_TYPE', 'Supported types are mp4, mov, webm and mkv.', {
+          received: body.contentType,
+        });
       }
 
       const id = randomUUID();
@@ -219,10 +210,7 @@ export function createVideosService(deps: {
       const youtubeVideoId = extractYoutubeVideoId(body.url);
 
       if (!youtubeVideoId) {
-        throw new BadRequestError(
-          'INVALID_YOUTUBE_URL',
-          'Could not read a YouTube id from this URL.',
-        );
+        throw new BadRequestError('INVALID_YOUTUBE_URL', 'Could not read a YouTube id from this URL.');
       }
 
       if (!(await checkYoutube(youtubeVideoId)).embeddable) {

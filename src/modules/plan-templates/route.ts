@@ -67,7 +67,8 @@ export const planTemplatesRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['plan-templates'],
         operationId: 'createPlanTemplate',
         summary: 'Create a plan template',
-        description: 'Every exercise referenced in the days must exist and be visible to the coach, or the call fails with 400.',
+        description:
+          'Every exercise referenced in the days must exist and be visible to the coach, or the call fails with 400.',
         security: [{ bearerAuth: [] }],
         body: createPlanTemplateBodySchema,
         response: { 201: planTemplateSchema, ...errorResponses(400, 401, 403, 422) },
@@ -89,7 +90,8 @@ export const planTemplatesRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['plan-templates'],
         operationId: 'updatePlanTemplate',
         summary: 'Update a plan template',
-        description: 'Editing a template never touches plans already assigned from it; those keep their frozen snapshot.',
+        description:
+          'Editing a template never touches plans already assigned from it; those keep their frozen snapshot.',
         security: [{ bearerAuth: [] }],
         params: planTemplateIdParamsSchema,
         body: updatePlanTemplateBodySchema,

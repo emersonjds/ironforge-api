@@ -1,11 +1,11 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authenticate } from '../../shared/auth/guard.js';
+import { createEmailClient } from '../../shared/email/client.js';
+import { passwordReset } from '../../shared/email/templates.js';
 import { callerRateLimiter, credentialRateLimiters } from '../../shared/http/auth-rate-limit.js';
 import { errorResponses } from '../../shared/http/openapi.js';
 import { createAuthRepository } from './repository.js';
-import { createEmailClient } from '../../shared/email/client.js';
-import { passwordReset } from '../../shared/email/templates.js';
 import {
   authResponseSchema,
   forgotPasswordBodySchema,
@@ -38,9 +38,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   // Guessing an address here is cheap and the reset mail is the payload, so
   // these two get a far tighter budget than the global limit.
   const resetRateLimit =
-    app.env.NODE_ENV === 'test'
-      ? undefined
-      : { rateLimit: { max: 5, timeWindow: '15 minutes' } };
+    app.env.NODE_ENV === 'test' ? undefined : { rateLimit: { max: 5, timeWindow: '15 minutes' } };
 
   app.post(
     '/auth/register',
@@ -66,8 +64,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/invites/:token',
     {
-      config:
-        app.env.NODE_ENV === 'test' ? undefined : { rateLimit: { max: 20, timeWindow: '15 minutes' } },
+      config: app.env.NODE_ENV === 'test' ? undefined : { rateLimit: { max: 20, timeWindow: '15 minutes' } },
       schema: {
         tags: ['auth'],
         operationId: 'previewInvite',
@@ -109,8 +106,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['auth'],
         operationId: 'refreshSession',
         summary: 'Rotate a refresh token',
-        description:
-          'Reusing an already-rotated token revokes the whole token family as a theft signal.',
+        description: 'Reusing an already-rotated token revokes the whole token family as a theft signal.',
         body: refreshBodySchema,
         response: { 200: authResponseSchema, ...errorResponses(401, 422, 429) },
       },

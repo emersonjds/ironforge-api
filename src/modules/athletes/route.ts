@@ -1,6 +1,8 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authenticate, requireAthlete, requireCoach } from '../../shared/auth/guard.js';
+import { createEmailClient } from '../../shared/email/client.js';
+import { athleteInvite } from '../../shared/email/templates.js';
 import { errorResponses } from '../../shared/http/openapi.js';
 import { createAthleteRepository } from './repository.js';
 import {
@@ -17,8 +19,6 @@ import {
   updateAthleteBodySchema,
   updateAthleteMeBodySchema,
 } from './schema.js';
-import { createEmailClient } from '../../shared/email/client.js';
-import { athleteInvite } from '../../shared/email/templates.js';
 import { createAthleteService } from './service.js';
 
 export const athletesRoutes: FastifyPluginAsyncZod = async (app) => {

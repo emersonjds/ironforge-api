@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { loadEnv } from '../src/shared/config/env.js';
 import { hashPassword } from '../src/shared/auth/password.js';
 import { hashToken } from '../src/shared/auth/tokens.js';
+import { loadEnv } from '../src/shared/config/env.js';
 import { createDatabase } from '../src/shared/db/client.js';
 import {
   assignedPlans,
@@ -12,14 +12,14 @@ import {
   coachAthleteRelations,
   coachProfiles,
   exercises,
+  loadHistoryEntries,
   planTemplates,
   sessions,
   setLogs,
-  loadHistoryEntries,
   users,
 } from '../src/shared/db/schema/index.js';
+import type { EXPERIENCE_LEVELS, GOALS } from '../src/shared/domain/enums.js';
 import type { PlanDay, WeekConfig } from '../src/shared/domain/plan.js';
-import type { GOALS, EXPERIENCE_LEVELS } from '../src/shared/domain/enums.js';
 import { linkPlatformDemos } from './seed-demos.js';
 
 type Goal = (typeof GOALS)[number];
@@ -94,10 +94,38 @@ const TEMPLATES: TemplateSpec[] = [
             targetRir: 2,
             coachNote: 'Aquece com duas séries leves antes da primeira válida.',
           },
-          { name: 'Supino inclinado com halteres', targetSets: 3, repRangeMin: 8, repRangeMax: 12, restSeconds: 90, targetRir: 2 },
-          { name: 'Crucifixo no cabo', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
-          { name: 'Tríceps na polia', targetSets: 3, repRangeMin: 10, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
-          { name: 'Tríceps testa', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 75, targetRir: 2 },
+          {
+            name: 'Supino inclinado com halteres',
+            targetSets: 3,
+            repRangeMin: 8,
+            repRangeMax: 12,
+            restSeconds: 90,
+            targetRir: 2,
+          },
+          {
+            name: 'Crucifixo no cabo',
+            targetSets: 3,
+            repRangeMin: 12,
+            repRangeMax: 15,
+            restSeconds: 60,
+            targetRir: 1,
+          },
+          {
+            name: 'Tríceps na polia',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 15,
+            restSeconds: 60,
+            targetRir: 1,
+          },
+          {
+            name: 'Tríceps testa',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 12,
+            restSeconds: 75,
+            targetRir: 2,
+          },
         ],
       },
       {
@@ -106,7 +134,14 @@ const TEMPLATES: TemplateSpec[] = [
         name: 'Costas e Bíceps',
         targetDaysOfWeek: [2],
         exercises: [
-          { name: 'Puxada frontal', targetSets: 4, repRangeMin: 8, repRangeMax: 12, restSeconds: 90, targetRir: 2 },
+          {
+            name: 'Puxada frontal',
+            targetSets: 4,
+            repRangeMin: 8,
+            repRangeMax: 12,
+            restSeconds: 90,
+            targetRir: 2,
+          },
           {
             name: 'Remada curvada com barra',
             targetSets: 4,
@@ -116,9 +151,30 @@ const TEMPLATES: TemplateSpec[] = [
             targetRir: 2,
             coachNote: 'Não arredonde a lombar.',
           },
-          { name: 'Remada sentada na polia', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 90, targetRir: 2 },
-          { name: 'Rosca direta com barra', targetSets: 3, repRangeMin: 8, repRangeMax: 12, restSeconds: 60, targetRir: 1 },
-          { name: 'Rosca martelo', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 60, targetRir: 1 },
+          {
+            name: 'Remada sentada na polia',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 12,
+            restSeconds: 90,
+            targetRir: 2,
+          },
+          {
+            name: 'Rosca direta com barra',
+            targetSets: 3,
+            repRangeMin: 8,
+            repRangeMax: 12,
+            restSeconds: 60,
+            targetRir: 1,
+          },
+          {
+            name: 'Rosca martelo',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 12,
+            restSeconds: 60,
+            targetRir: 1,
+          },
         ],
       },
       {
@@ -136,10 +192,38 @@ const TEMPLATES: TemplateSpec[] = [
             targetRir: 2,
             coachNote: 'Desce até a paralela, joelho alinhado com o pé.',
           },
-          { name: 'Leg press', targetSets: 4, repRangeMin: 10, repRangeMax: 12, restSeconds: 120, targetRir: 2 },
-          { name: 'Cadeira extensora', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
-          { name: 'Mesa flexora', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 60, targetRir: 1 },
-          { name: 'Panturrilha em pé', targetSets: 4, repRangeMin: 12, repRangeMax: 20, restSeconds: 45, targetRir: 1 },
+          {
+            name: 'Leg press',
+            targetSets: 4,
+            repRangeMin: 10,
+            repRangeMax: 12,
+            restSeconds: 120,
+            targetRir: 2,
+          },
+          {
+            name: 'Cadeira extensora',
+            targetSets: 3,
+            repRangeMin: 12,
+            repRangeMax: 15,
+            restSeconds: 60,
+            targetRir: 1,
+          },
+          {
+            name: 'Mesa flexora',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 12,
+            restSeconds: 60,
+            targetRir: 1,
+          },
+          {
+            name: 'Panturrilha em pé',
+            targetSets: 4,
+            repRangeMin: 12,
+            repRangeMax: 20,
+            restSeconds: 45,
+            targetRir: 1,
+          },
         ],
       },
       {
@@ -148,11 +232,39 @@ const TEMPLATES: TemplateSpec[] = [
         name: 'Ombro e Core',
         targetDaysOfWeek: [5],
         exercises: [
-          { name: 'Desenvolvimento militar', targetSets: 4, repRangeMin: 6, repRangeMax: 10, restSeconds: 120, targetRir: 2 },
-          { name: 'Elevação lateral com halteres', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
-          { name: 'Face pull', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
+          {
+            name: 'Desenvolvimento militar',
+            targetSets: 4,
+            repRangeMin: 6,
+            repRangeMax: 10,
+            restSeconds: 120,
+            targetRir: 2,
+          },
+          {
+            name: 'Elevação lateral com halteres',
+            targetSets: 3,
+            repRangeMin: 12,
+            repRangeMax: 15,
+            restSeconds: 60,
+            targetRir: 1,
+          },
+          {
+            name: 'Face pull',
+            targetSets: 3,
+            repRangeMin: 12,
+            repRangeMax: 15,
+            restSeconds: 60,
+            targetRir: 1,
+          },
           { name: 'Prancha', targetSets: 3, repRangeMin: 30, repRangeMax: 60, restSeconds: 45, targetRir: 0 },
-          { name: 'Abdominal na polia', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
+          {
+            name: 'Abdominal na polia',
+            targetSets: 3,
+            repRangeMin: 12,
+            repRangeMax: 15,
+            restSeconds: 60,
+            targetRir: 1,
+          },
         ],
       },
     ],
@@ -171,11 +283,46 @@ const TEMPLATES: TemplateSpec[] = [
         name: 'Corpo Inteiro',
         targetDaysOfWeek: [1, 3, 5],
         exercises: [
-          { name: 'Agachamento goblet', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 90, targetRir: 2 },
-          { name: 'Levantamento terra romeno', targetSets: 3, repRangeMin: 8, repRangeMax: 10, restSeconds: 90, targetRir: 2 },
-          { name: 'Supino reto no smith', targetSets: 3, repRangeMin: 8, repRangeMax: 12, restSeconds: 90, targetRir: 2 },
-          { name: 'Remada cavalinho', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 90, targetRir: 2 },
-          { name: 'Desenvolvimento com halteres', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 75, targetRir: 2 },
+          {
+            name: 'Agachamento goblet',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 12,
+            restSeconds: 90,
+            targetRir: 2,
+          },
+          {
+            name: 'Levantamento terra romeno',
+            targetSets: 3,
+            repRangeMin: 8,
+            repRangeMax: 10,
+            restSeconds: 90,
+            targetRir: 2,
+          },
+          {
+            name: 'Supino reto no smith',
+            targetSets: 3,
+            repRangeMin: 8,
+            repRangeMax: 12,
+            restSeconds: 90,
+            targetRir: 2,
+          },
+          {
+            name: 'Remada cavalinho',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 12,
+            restSeconds: 90,
+            targetRir: 2,
+          },
+          {
+            name: 'Desenvolvimento com halteres',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 12,
+            restSeconds: 75,
+            targetRir: 2,
+          },
           { name: 'Prancha', targetSets: 3, repRangeMin: 30, repRangeMax: 45, restSeconds: 45, targetRir: 0 },
         ],
       },
@@ -195,10 +342,38 @@ const TEMPLATES: TemplateSpec[] = [
         name: 'Upper',
         targetDaysOfWeek: [1, 4],
         exercises: [
-          { name: 'Supino reto com barra', targetSets: 5, repRangeMin: 3, repRangeMax: 6, restSeconds: 180, targetRir: 1 },
-          { name: 'Remada curvada com barra', targetSets: 5, repRangeMin: 3, repRangeMax: 6, restSeconds: 180, targetRir: 1 },
-          { name: 'Desenvolvimento militar', targetSets: 4, repRangeMin: 5, repRangeMax: 8, restSeconds: 120, targetRir: 1 },
-          { name: 'Puxada frontal', targetSets: 3, repRangeMin: 8, repRangeMax: 10, restSeconds: 90, targetRir: 1 },
+          {
+            name: 'Supino reto com barra',
+            targetSets: 5,
+            repRangeMin: 3,
+            repRangeMax: 6,
+            restSeconds: 180,
+            targetRir: 1,
+          },
+          {
+            name: 'Remada curvada com barra',
+            targetSets: 5,
+            repRangeMin: 3,
+            repRangeMax: 6,
+            restSeconds: 180,
+            targetRir: 1,
+          },
+          {
+            name: 'Desenvolvimento militar',
+            targetSets: 4,
+            repRangeMin: 5,
+            repRangeMax: 8,
+            restSeconds: 120,
+            targetRir: 1,
+          },
+          {
+            name: 'Puxada frontal',
+            targetSets: 3,
+            repRangeMin: 8,
+            repRangeMax: 10,
+            restSeconds: 90,
+            targetRir: 1,
+          },
         ],
       },
       {
@@ -207,7 +382,14 @@ const TEMPLATES: TemplateSpec[] = [
         name: 'Lower',
         targetDaysOfWeek: [2, 5],
         exercises: [
-          { name: 'Agachamento livre com barra', targetSets: 5, repRangeMin: 3, repRangeMax: 6, restSeconds: 180, targetRir: 1 },
+          {
+            name: 'Agachamento livre com barra',
+            targetSets: 5,
+            repRangeMin: 3,
+            repRangeMax: 6,
+            restSeconds: 180,
+            targetRir: 1,
+          },
           {
             name: 'Levantamento terra',
             targetSets: 4,
@@ -217,8 +399,22 @@ const TEMPLATES: TemplateSpec[] = [
             targetRir: 1,
             coachNote: 'Quadril e ombro sobem juntos, barra sempre colada na perna.',
           },
-          { name: 'Leg press', targetSets: 3, repRangeMin: 8, repRangeMax: 10, restSeconds: 120, targetRir: 1 },
-          { name: 'Panturrilha sentado', targetSets: 4, repRangeMin: 12, repRangeMax: 15, restSeconds: 45, targetRir: 1 },
+          {
+            name: 'Leg press',
+            targetSets: 3,
+            repRangeMin: 8,
+            repRangeMax: 10,
+            restSeconds: 120,
+            targetRir: 1,
+          },
+          {
+            name: 'Panturrilha sentado',
+            targetSets: 4,
+            repRangeMin: 12,
+            repRangeMax: 15,
+            restSeconds: 45,
+            targetRir: 1,
+          },
         ],
       },
     ],
@@ -246,10 +442,38 @@ const TEMPLATES: TemplateSpec[] = [
             targetRir: 2,
             coachNote: 'Escápulas encaixadas no banco durante toda a série.',
           },
-          { name: 'Desenvolvimento com halteres', targetSets: 3, repRangeMin: 8, repRangeMax: 12, restSeconds: 90, targetRir: 2 },
-          { name: 'Voador peck deck', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
-          { name: 'Elevação lateral no cabo', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
-          { name: 'Tríceps corda na polia', targetSets: 3, repRangeMin: 10, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
+          {
+            name: 'Desenvolvimento com halteres',
+            targetSets: 3,
+            repRangeMin: 8,
+            repRangeMax: 12,
+            restSeconds: 90,
+            targetRir: 2,
+          },
+          {
+            name: 'Voador peck deck',
+            targetSets: 3,
+            repRangeMin: 12,
+            repRangeMax: 15,
+            restSeconds: 60,
+            targetRir: 1,
+          },
+          {
+            name: 'Elevação lateral no cabo',
+            targetSets: 3,
+            repRangeMin: 12,
+            repRangeMax: 15,
+            restSeconds: 60,
+            targetRir: 1,
+          },
+          {
+            name: 'Tríceps corda na polia',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 15,
+            restSeconds: 60,
+            targetRir: 1,
+          },
         ],
       },
       {
@@ -258,11 +482,46 @@ const TEMPLATES: TemplateSpec[] = [
         name: 'Pull',
         targetDaysOfWeek: [3],
         exercises: [
-          { name: 'Barra fixa pronada', targetSets: 4, repRangeMin: 6, repRangeMax: 10, restSeconds: 120, targetRir: 2 },
-          { name: 'Remada com apoio no peito', targetSets: 4, repRangeMin: 8, repRangeMax: 12, restSeconds: 90, targetRir: 2 },
-          { name: 'Puxada unilateral no pulley', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 75, targetRir: 2 },
-          { name: 'Crucifixo inverso na polia', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
-          { name: 'Rosca alternada com halteres', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 60, targetRir: 1 },
+          {
+            name: 'Barra fixa pronada',
+            targetSets: 4,
+            repRangeMin: 6,
+            repRangeMax: 10,
+            restSeconds: 120,
+            targetRir: 2,
+          },
+          {
+            name: 'Remada com apoio no peito',
+            targetSets: 4,
+            repRangeMin: 8,
+            repRangeMax: 12,
+            restSeconds: 90,
+            targetRir: 2,
+          },
+          {
+            name: 'Puxada unilateral no pulley',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 12,
+            restSeconds: 75,
+            targetRir: 2,
+          },
+          {
+            name: 'Crucifixo inverso na polia',
+            targetSets: 3,
+            repRangeMin: 12,
+            repRangeMax: 15,
+            restSeconds: 60,
+            targetRir: 1,
+          },
+          {
+            name: 'Rosca alternada com halteres',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 12,
+            restSeconds: 60,
+            targetRir: 1,
+          },
         ],
       },
       {
@@ -280,10 +539,38 @@ const TEMPLATES: TemplateSpec[] = [
             targetRir: 2,
             coachNote: 'Amplitude completa, sem tirar o quadril do encosto.',
           },
-          { name: 'Levantamento terra romeno com halteres', targetSets: 3, repRangeMin: 8, repRangeMax: 10, restSeconds: 90, targetRir: 2 },
-          { name: 'Cadeira extensora', targetSets: 3, repRangeMin: 12, repRangeMax: 15, restSeconds: 60, targetRir: 1 },
-          { name: 'Mesa flexora', targetSets: 3, repRangeMin: 10, repRangeMax: 12, restSeconds: 60, targetRir: 1 },
-          { name: 'Panturrilha no leg press', targetSets: 4, repRangeMin: 12, repRangeMax: 20, restSeconds: 45, targetRir: 1 },
+          {
+            name: 'Levantamento terra romeno com halteres',
+            targetSets: 3,
+            repRangeMin: 8,
+            repRangeMax: 10,
+            restSeconds: 90,
+            targetRir: 2,
+          },
+          {
+            name: 'Cadeira extensora',
+            targetSets: 3,
+            repRangeMin: 12,
+            repRangeMax: 15,
+            restSeconds: 60,
+            targetRir: 1,
+          },
+          {
+            name: 'Mesa flexora',
+            targetSets: 3,
+            repRangeMin: 10,
+            repRangeMax: 12,
+            restSeconds: 60,
+            targetRir: 1,
+          },
+          {
+            name: 'Panturrilha no leg press',
+            targetSets: 4,
+            repRangeMin: 12,
+            repRangeMax: 20,
+            restSeconds: 45,
+            targetRir: 1,
+          },
         ],
       },
     ],
@@ -320,7 +607,13 @@ const ATHLETES: AthleteSpec[] = [
     restrictions: [],
     relationStatus: 'active',
     templateKey: 'abcd',
-    history: { weeksCount: 8, failWeek: 3, skipWeek: 6, startBodyweightKg: 82, bodyweightWeeklyDeltaKg: 0.15 },
+    history: {
+      weeksCount: 8,
+      failWeek: 3,
+      skipWeek: 6,
+      startBodyweightKg: 82,
+      bodyweightWeeklyDeltaKg: 0.15,
+    },
   },
   {
     key: 'carla',
@@ -331,7 +624,13 @@ const ATHLETES: AthleteSpec[] = [
     restrictions: [],
     relationStatus: 'active',
     templateKey: 'upper_lower',
-    history: { weeksCount: 7, failWeek: 5, skipWeek: 3, startBodyweightKg: 63, bodyweightWeeklyDeltaKg: 0.05 },
+    history: {
+      weeksCount: 7,
+      failWeek: 5,
+      skipWeek: 3,
+      startBodyweightKg: 63,
+      bodyweightWeeklyDeltaKg: 0.05,
+    },
   },
   {
     key: 'diego',
@@ -342,7 +641,13 @@ const ATHLETES: AthleteSpec[] = [
     restrictions: ['Dor no joelho direito — evitar agachamento profundo'],
     relationStatus: 'active',
     templateKey: 'full_body',
-    history: { weeksCount: 6, failWeek: 4, skipWeek: 2, startBodyweightKg: 92, bodyweightWeeklyDeltaKg: -0.3 },
+    history: {
+      weeksCount: 6,
+      failWeek: 4,
+      skipWeek: 2,
+      startBodyweightKg: 92,
+      bodyweightWeeklyDeltaKg: -0.3,
+    },
   },
   {
     key: 'gabriel',
@@ -423,7 +728,12 @@ const LOAD_PROFILE: Record<string, { base: number; weeklyIncrement: number; roun
 };
 
 const LEVEL_MULTIPLIER: Record<ExperienceLevel, number> = { beginner: 0.65, intermediate: 1, advanced: 1.3 };
-const GOAL_PROGRESS_FACTOR: Record<Goal, number> = { hypertrophy: 1, strength: 1.1, cutting: 0.4, recomp: 0.6 };
+const GOAL_PROGRESS_FACTOR: Record<Goal, number> = {
+  hypertrophy: 1,
+  strength: 1.1,
+  cutting: 0.4,
+  recomp: 0.6,
+};
 const WEEK_OFFSETS: Record<number, number[]> = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4] };
 
 function mulberry32(seed: number) {
@@ -452,7 +762,13 @@ function roundToStep(value: number, step: number): number {
   return Math.max(step, Math.round(value / step) * step);
 }
 
-function workingWeight(exerciseName: string, weekIndex: number, level: ExperienceLevel, goal: Goal, isFailWeek: boolean): number {
+function workingWeight(
+  exerciseName: string,
+  weekIndex: number,
+  level: ExperienceLevel,
+  goal: Goal,
+  isFailWeek: boolean,
+): number {
   const profile = LOAD_PROFILE[exerciseName];
 
   if (!profile) {
@@ -463,7 +779,8 @@ function workingWeight(exerciseName: string, weekIndex: number, level: Experienc
     return 0;
   }
 
-  const raw = profile.base * LEVEL_MULTIPLIER[level] + profile.weeklyIncrement * GOAL_PROGRESS_FACTOR[goal] * weekIndex;
+  const raw =
+    profile.base * LEVEL_MULTIPLIER[level] + profile.weeklyIncrement * GOAL_PROGRESS_FACTOR[goal] * weekIndex;
   const adjusted = isFailWeek ? raw * 0.92 : raw;
 
   return roundToStep(adjusted, profile.roundTo);
@@ -627,7 +944,11 @@ async function seedPendingInvite(coachId: string) {
     .select({ id: athleteInvites.id })
     .from(athleteInvites)
     .where(
-      and(eq(athleteInvites.coachId, coachId), eq(athleteInvites.email, PENDING_INVITE_EMAIL), isNull(athleteInvites.acceptedAt)),
+      and(
+        eq(athleteInvites.coachId, coachId),
+        eq(athleteInvites.email, PENDING_INVITE_EMAIL),
+        isNull(athleteInvites.acceptedAt),
+      ),
     )
     .limit(1);
 
@@ -651,7 +972,13 @@ async function seedTemplate(coachId: string, spec: TemplateSpec, exerciseIdByNam
   const [existing] = await db
     .select({ id: planTemplates.id })
     .from(planTemplates)
-    .where(and(eq(planTemplates.coachId, coachId), eq(planTemplates.name, spec.name), isNull(planTemplates.deletedAt)))
+    .where(
+      and(
+        eq(planTemplates.coachId, coachId),
+        eq(planTemplates.name, spec.name),
+        isNull(planTemplates.deletedAt),
+      ),
+    )
     .limit(1);
 
   if (existing) {
@@ -736,7 +1063,12 @@ async function seedAssignedPlan(
 
 type HistoryResult = { sessionCount: number; setCount: number };
 
-async function seedHistory(athleteId: string, template: TemplateSpec, days: PlanDay[], spec: AthleteSpec): Promise<HistoryResult> {
+async function seedHistory(
+  athleteId: string,
+  template: TemplateSpec,
+  days: PlanDay[],
+  spec: AthleteSpec,
+): Promise<HistoryResult> {
   const history = spec.history;
 
   if (!history) {
@@ -770,7 +1102,9 @@ async function seedHistory(athleteId: string, template: TemplateSpec, days: Plan
 
     const isFailWeek = week === history.failWeek;
     const bodyweightKg =
-      Math.round((history.startBodyweightKg + history.bodyweightWeeklyDeltaKg * (week - 1) + (rng() - 0.5)) * 10) / 10;
+      Math.round(
+        (history.startBodyweightKg + history.bodyweightWeeklyDeltaKg * (week - 1) + (rng() - 0.5)) * 10,
+      ) / 10;
 
     for (let sessionIndex = 0; sessionIndex < offsets.length; sessionIndex += 1) {
       const day = days[sessionIndex % days.length]!;
@@ -867,7 +1201,9 @@ function measurementFor(spec: AthleteSpec, weightKg: number, rng: () => number) 
 
   return {
     weightKg: Number(weightKg.toFixed(1)),
-    bodyFatPercent: Number((bodyFatBase * (weightKg / spec.history!.startBodyweightKg) + jitter(0.6)).toFixed(1)),
+    bodyFatPercent: Number(
+      (bodyFatBase * (weightKg / spec.history!.startBodyweightKg) + jitter(0.6)).toFixed(1),
+    ),
     chestCm: Number((100 * scale + jitter(1.5)).toFixed(1)),
     waistCm: Number((82 * scale + jitter(1.2)).toFixed(1)),
     hipCm: Number((98 * scale + jitter(1.2)).toFixed(1)),
@@ -983,7 +1319,9 @@ async function main() {
   console.log('  athletes:');
 
   for (const { spec, sessionCount, measurementCount } of summaries) {
-    const planLabel = spec.templateKey ? TEMPLATES.find((t) => t.key === spec.templateKey)!.name : 'sem plano';
+    const planLabel = spec.templateKey
+      ? TEMPLATES.find((t) => t.key === spec.templateKey)!.name
+      : 'sem plano';
     console.log(
       `    ${spec.email} / ${PASSWORD} — ${spec.displayName}, ${spec.relationStatus}, ${planLabel}, ${sessionCount} sessões, ${measurementCount} medidas`,
     );

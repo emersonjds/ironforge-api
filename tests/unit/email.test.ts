@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Env } from '../../src/shared/config/env.js';
 import { createEmailClient } from '../../src/shared/email/client.js';
 import { athleteInvite, passwordReset } from '../../src/shared/email/templates.js';
-import type { Env } from '../../src/shared/config/env.js';
 
 function envWith(overrides: Partial<Env>): Env {
   return { EMAIL_API_KEY: undefined, EMAIL_FROM: undefined, ...overrides } as Env;
@@ -18,9 +18,7 @@ describe('createEmailClient', () => {
   });
 
   it('posts the message when the provider is configured', async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(null, { status: 200 }));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 200 }));
 
     await createEmailClient(
       envWith({ EMAIL_API_KEY: 'key', EMAIL_FROM: 'IronForge <no-reply@ironforge.test>' }),
@@ -37,9 +35,7 @@ describe('createEmailClient', () => {
   });
 
   it('rejects when the provider refuses the message', async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(null, { status: 422 }));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 422 }));
 
     await expect(
       createEmailClient(envWith({ EMAIL_API_KEY: 'key', EMAIL_FROM: 'a@b.test' })).send({

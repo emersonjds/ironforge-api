@@ -1,7 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { boolean, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  equipmentEnum,
+  experienceEnum,
+  movementPatternEnum,
+  muscleEmphasisEnum,
+  muscleEnum,
+} from './enums.js';
 import { coachProfiles } from './identity.js';
-import { equipmentEnum, experienceEnum, movementPatternEnum, muscleEmphasisEnum, muscleEnum } from './enums.js';
 
 export const exercises = pgTable(
   'exercises',

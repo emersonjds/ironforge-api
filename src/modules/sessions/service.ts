@@ -1,12 +1,7 @@
 import type { AuthenticatedUser } from '../../shared/auth/guard.js';
 import type { Database } from '../../shared/db/client.js';
-import {
-  BadRequestError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from '../../shared/http/errors.js';
-import { withTenant, type Transaction } from '../../shared/tenancy/with-tenant.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../shared/http/errors.js';
+import { type Transaction, withTenant } from '../../shared/tenancy/with-tenant.js';
 import type { NotificationsService } from '../notifications/service.js';
 import type { SessionRecord, SessionsRepository, SetLogRecord } from './repository.js';
 import type {
@@ -152,7 +147,10 @@ export function createSessionsService(deps: {
       return { items, total, limit: query.limit, offset: query.offset };
     },
 
-    async getById(user: AuthenticatedUser, sessionId: string): Promise<{ session: SessionRecord; sets: SetLogRecord[] }> {
+    async getById(
+      user: AuthenticatedUser,
+      sessionId: string,
+    ): Promise<{ session: SessionRecord; sets: SetLogRecord[] }> {
       const detail = await repository.findSessionDetail(db, sessionId);
 
       if (!detail) {

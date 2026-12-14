@@ -27,7 +27,8 @@ export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['exercises'],
         operationId: 'listExercises',
         summary: 'List exercises visible to the authenticated coach',
-        description: 'Open to both coach and athlete callers; each sees their own custom exercises plus the global catalog.',
+        description:
+          'Open to both coach and athlete callers; each sees their own custom exercises plus the global catalog.',
         security: [{ bearerAuth: [] }],
         querystring: listExercisesQuerySchema,
         response: { 200: exerciseListResponseSchema, ...errorResponses(401) },
