@@ -4913,6 +4913,18 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "mine",
+                "catalog"
+              ]
+            },
+            "in": "query",
+            "name": "owner",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1
             },
             "in": "query",
@@ -5708,6 +5720,48 @@
                   ],
                   "additionalProperties": false,
                   "description": "Authenticated, but this profile cannot perform the operation."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource does not exist, or belongs to another tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "default": {},
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Resource does not exist, or belongs to another tenant."
                 }
               }
             }
