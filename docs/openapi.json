@@ -2521,16 +2521,46 @@
         "parameters": [
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "pending",
-                "active",
-                "suspended",
-                "terminated"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "active",
+                    "suspended",
+                    "terminated"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "active",
+                      "suspended",
+                      "terminated"
+                    ]
+                  }
+                }
               ]
             },
             "in": "query",
             "name": "status",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "hypertrophy",
+                "strength",
+                "cutting",
+                "recomp"
+              ]
+            },
+            "in": "query",
+            "name": "goal",
             "required": false
           },
           {
@@ -14971,6 +15001,18 @@
             },
             "in": "query",
             "name": "source",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine",
+                "catalog"
+              ]
+            },
+            "in": "query",
+            "name": "owner",
             "required": false
           },
           {
