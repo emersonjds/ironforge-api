@@ -27,7 +27,8 @@ import { createVideosService } from './service.js';
 
 export const videosRoutes: FastifyPluginAsyncZod = async (app) => {
   const service = createVideosService({
-    repository: createVideosRepository(app.db),
+    db: app.db,
+    repository: createVideosRepository(),
     storage: createStorage(app.env),
     athletes: createAthleteService({ db: app.db, repository: createAthleteRepository() }),
     ...(app.env.NODE_ENV === 'test' ? { checkYoutube: async () => ({ embeddable: true as const, title: '' }) } : {}),

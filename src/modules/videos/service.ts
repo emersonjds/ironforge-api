@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import type { Database } from '../../shared/db/client.js';
 import type { Storage } from '../../shared/storage/s3.js';
+import { withTenant, type Transaction } from '../../shared/tenancy/with-tenant.js';
 import {
   checkYoutubeEmbeddable,
   extractYoutubeVideoId,
@@ -43,12 +45,13 @@ export interface AthletePreferenceReader {
 }
 
 export function createVideosService(deps: {
+  db: Database;
   repository: VideosRepository;
   storage: Storage | null;
   athletes: AthletePreferenceReader;
   checkYoutube?: (videoId: string) => Promise<YoutubeCheck>;
 }) {
-  const { repository, storage, athletes } = deps;
+  const { db, repository, storage, athletes } = deps;
   const checkYoutube = deps.checkYoutube ?? checkYoutubeEmbeddable;
 
   function requireStorage(): Storage {
@@ -102,8 +105,11 @@ export function createVideosService(deps: {
     return profile.videoPerformerPref === 'same' && profile.gender ? profile.gender : undefined;
   }
 
-  async function requireOwnVideo(coachId: string, id: string) {
-    const { row, isPlatform } = await repository.findOwned(coachId, id);
+  const withViewer = <T>(coachId: string | null, run: (tx: Database | Transaction) => Promise<T>) =>
+    coachId ? withTenant(db, coachId, run) : run(db);
+
+  async function requireOwnVideo(tx: Transaction, coachId: string, id: string) {
+    const { row, isPlatform } = await repository.findOwned(tx, coachId, id);
 
     if (isPlatform) {
       throw new ForbiddenError(
@@ -121,11 +127,11 @@ export function createVideosService(deps: {
 
   return {
     list(coachId: string, query: ListVideosQuery) {
-      return repository.list(coachId, query);
+      return withTenant(db, coachId, (tx) => repository.list(tx, coachId, query));
     },
 
     async getById(coachId: string, id: string) {
-      const video = await repository.findVisible(coachId, id);
+      const video = await withTenant(db, coachId, (tx) => repository.findVisible(tx, coachId, id));
 
       if (!video) {
         throw new NotFoundError('VIDEO_NOT_FOUND', 'Video not found.');
@@ -149,17 +155,19 @@ export function createVideosService(deps: {
       const id = randomUUID();
       const storageKey = `coaches/${coachId}/videos/${id}.${extension}`;
 
-      await repository.insert({
-        id,
-        coachId,
-        source: 'upload',
-        title: body.title,
-        status: 'pending',
-        storageKey,
-        mimeType: body.contentType,
-        sizeBytes: body.sizeBytes,
-        performerGender: body.performerGender,
-      });
+      await withTenant(db, coachId, (tx) =>
+        repository.insert(tx, {
+          id,
+          coachId,
+          source: 'upload',
+          title: body.title,
+          status: 'pending',
+          storageKey,
+          mimeType: body.contentType,
+          sizeBytes: body.sizeBytes,
+          performerGender: body.performerGender,
+        }),
+      );
 
       return {
         videoId: id,
@@ -176,7 +184,7 @@ export function createVideosService(deps: {
 
     async completeUpload(coachId: string, id: string) {
       const objectStorage = requireStorage();
-      const video = await requireOwnVideo(coachId, id);
+      const video = await withTenant(db, coachId, (tx) => requireOwnVideo(tx, coachId, id));
 
       if (video.source !== 'upload' || !video.storageKey) {
         throw new BadRequestError('NOT_AN_UPLOAD', 'This video was not created as an upload.');
@@ -196,13 +204,15 @@ export function createVideosService(deps: {
         );
       }
 
-      const updated = await repository.update(id, {
-        status: 'ready',
-        errorReason: null,
-        sizeBytes: storedSize,
-      });
+      const confirmed = await withTenant(db, coachId, (tx) =>
+        repository.confirmUpload(tx, coachId, id, storedSize),
+      );
 
-      return { ...updated, playback: await resolvePlayback(updated) };
+      if (!confirmed) {
+        throw new ConflictError('UPLOAD_NOT_PENDING', 'This upload is no longer pending.');
+      }
+
+      return { ...confirmed, playback: await resolvePlayback(confirmed) };
     },
 
     async createFromYoutube(coachId: string, body: CreateYoutubeBody) {
@@ -223,22 +233,22 @@ export function createVideosService(deps: {
         );
       }
 
-      const created = await repository.insert({
-        coachId,
-        source: 'youtube',
-        title: body.title,
-        status: 'ready',
-        youtubeVideoId,
-        thumbnailUrl: youtubeUrls(youtubeVideoId).thumbnailUrl,
-        performerGender: body.performerGender,
-      });
+      const created = await withTenant(db, coachId, (tx) =>
+        repository.insert(tx, {
+          coachId,
+          source: 'youtube',
+          title: body.title,
+          status: 'ready',
+          youtubeVideoId,
+          thumbnailUrl: youtubeUrls(youtubeVideoId).thumbnailUrl,
+          performerGender: body.performerGender,
+        }),
+      );
 
       return { ...created, playback: await resolvePlayback(created) };
     },
 
     async update(coachId: string, id: string, body: UpdateVideoBody) {
-      await requireOwnVideo(coachId, id);
-
       const verification =
         body.verified === undefined
           ? {}
@@ -246,60 +256,76 @@ export function createVideosService(deps: {
             ? { verifiedBy: coachId, verifiedAt: new Date() }
             : { verifiedBy: null, verifiedAt: null };
 
-      return repository.update(id, {
-        ...(body.title === undefined ? {} : { title: body.title }),
-        ...(body.performerGender === undefined ? {} : { performerGender: body.performerGender }),
-        ...verification,
+      const updated = await withTenant(db, coachId, async (tx) => {
+        await requireOwnVideo(tx, coachId, id);
+
+        return repository.update(tx, coachId, id, {
+          ...(body.title === undefined ? {} : { title: body.title }),
+          ...(body.performerGender === undefined ? {} : { performerGender: body.performerGender }),
+          ...verification,
+        });
       });
-    },
 
-    async remove(coachId: string, id: string) {
-      await requireOwnVideo(coachId, id);
-      await repository.softDelete(id);
-    },
-
-    async linkDemo(coachId: string, exerciseId: string, body: LinkDemoBody) {
-      if (!(await repository.exerciseVisible(coachId, exerciseId))) {
-        throw new NotFoundError('EXERCISE_NOT_FOUND', 'Exercise not found.');
-      }
-
-      const video = await repository.findVisible(coachId, body.videoId);
-
-      if (!video) {
+      if (!updated) {
         throw new NotFoundError('VIDEO_NOT_FOUND', 'Video not found.');
       }
 
-      return repository.linkDemo({
-        exerciseId,
-        videoId: body.videoId,
-        coachId,
-        isPrimary: body.isPrimary,
-        coachNote: body.coachNote,
+      return updated;
+    },
+
+    async remove(coachId: string, id: string) {
+      await withTenant(db, coachId, async (tx) => {
+        await requireOwnVideo(tx, coachId, id);
+        await repository.softDelete(tx, coachId, id);
+      });
+    },
+
+    async linkDemo(coachId: string, exerciseId: string, body: LinkDemoBody) {
+      return withTenant(db, coachId, async (tx) => {
+        if (!(await repository.exerciseVisible(tx, coachId, exerciseId))) {
+          throw new NotFoundError('EXERCISE_NOT_FOUND', 'Exercise not found.');
+        }
+
+        if (!(await repository.findVisible(tx, coachId, body.videoId))) {
+          throw new NotFoundError('VIDEO_NOT_FOUND', 'Video not found.');
+        }
+
+        return repository.linkDemo(tx, {
+          exerciseId,
+          videoId: body.videoId,
+          coachId,
+          isPrimary: body.isPrimary,
+          coachNote: body.coachNote,
+        });
       });
     },
 
     async updateDemo(coachId: string, exerciseId: string, videoId: string, body: UpdateDemoBody) {
-      const demo = await repository.findOwnDemo(exerciseId, videoId, coachId);
+      return withTenant(db, coachId, async (tx) => {
+        const demo = await repository.findOwnDemo(tx, exerciseId, videoId, coachId);
 
-      if (!demo) {
-        throw new NotFoundError('DEMO_NOT_FOUND', 'Demo link not found.');
-      }
+        if (!demo) {
+          throw new NotFoundError('DEMO_NOT_FOUND', 'Demo link not found.');
+        }
 
-      return repository.linkDemo({
-        exerciseId,
-        videoId,
-        coachId,
-        isPrimary: body.isPrimary ?? demo.isPrimary,
-        coachNote: body.coachNote === undefined ? demo.coachNote : body.coachNote,
+        return repository.linkDemo(tx, {
+          exerciseId,
+          videoId,
+          coachId,
+          isPrimary: body.isPrimary ?? demo.isPrimary,
+          coachNote: body.coachNote === undefined ? demo.coachNote : body.coachNote,
+        });
       });
     },
 
     async unlinkDemo(coachId: string, exerciseId: string, videoId: string) {
-      if (!(await repository.findOwnDemo(exerciseId, videoId, coachId))) {
-        throw new NotFoundError('DEMO_NOT_FOUND', 'Demo link not found.');
-      }
+      await withTenant(db, coachId, async (tx) => {
+        if (!(await repository.findOwnDemo(tx, exerciseId, videoId, coachId))) {
+          throw new NotFoundError('DEMO_NOT_FOUND', 'Demo link not found.');
+        }
 
-      await repository.unlinkDemo(exerciseId, videoId, coachId);
+        await repository.unlinkDemo(tx, exerciseId, videoId, coachId);
+      });
     },
 
     async listDemos(
@@ -310,15 +336,17 @@ export function createVideosService(deps: {
       const coachId = viewer.coachId
         ? viewer.coachId
         : viewer.athleteId
-          ? await repository.findAthleteCoachId(viewer.athleteId)
+          ? await repository.findAthleteCoachId(db, viewer.athleteId)
           : null;
-
-      if (!(await repository.exerciseVisible(coachId, exerciseId))) {
-        throw new NotFoundError('EXERCISE_NOT_FOUND', 'Exercise not found.');
-      }
-
       const effectiveGender = performerGender ?? (await resolvePreferredGender(viewer.athleteId));
-      const rows = await repository.listDemos(exerciseId, coachId, effectiveGender);
+
+      const rows = await withViewer(coachId, async (tx) => {
+        if (!(await repository.exerciseVisible(tx, coachId, exerciseId))) {
+          throw new NotFoundError('EXERCISE_NOT_FOUND', 'Exercise not found.');
+        }
+
+        return repository.listDemos(tx, exerciseId, coachId, effectiveGender);
+      });
 
       return Promise.all(
         rows.map(async ({ demo, video, coach }) => ({

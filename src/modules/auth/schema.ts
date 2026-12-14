@@ -94,5 +94,18 @@ export const resetPasswordBodySchema = z.object({
   password: z.string().min(8).max(128),
 });
 
+export const inviteTokenParamsSchema = z.object({
+  token: z.string().min(1).max(200),
+});
+
+export const invitePreviewSchema = z.object({
+  coachName: z.string(),
+  coachAvatarUrl: z.string().nullable(),
+  coachBio: z.string().nullable(),
+  athleteEmail: z.email().nullable(),
+  expiresAt: z.date(),
+});
+
+export type InvitePreview = z.infer<typeof invitePreviewSchema>;
 export type ForgotPasswordBody = z.infer<typeof forgotPasswordBodySchema>;
 export type ResetPasswordBody = z.infer<typeof resetPasswordBodySchema>;

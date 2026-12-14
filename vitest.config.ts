@@ -9,7 +9,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/server.ts', 'src/shared/db/migrate.ts'],
+      exclude: ['src/server.ts', 'src/shared/db/migrate.ts', 'src/shared/db/schema/**'],
+      thresholds: { statements: 90, branches: 90, functions: 90, lines: 90 },
     },
   },
 });

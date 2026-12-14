@@ -15,7 +15,8 @@ import { createExercisesService } from './service.js';
 
 export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
   const service = createExercisesService({
-    repository: createExercisesRepository(app.db),
+    db: app.db,
+    repository: createExercisesRepository(),
   });
 
   app.get(
@@ -61,7 +62,7 @@ export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
         summary: 'Create a custom exercise owned by the authenticated coach',
         security: [{ bearerAuth: [] }],
         body: createExerciseBodySchema,
-        response: { 201: exerciseSchema, ...errorResponses(401, 403, 422) },
+        response: { 201: exerciseSchema, ...errorResponses(401, 403, 404, 422) },
       },
     },
     async (request, reply) => {

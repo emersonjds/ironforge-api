@@ -32,12 +32,14 @@ function applyWeekVisibility<T extends AssignedPlanRecord>(assignment: T): T {
     return assignment;
   }
 
-  const current = currentWeekNumber(assignment.startDate);
-  const maxVisibleWeek = assignment.weekVisibility === 'current_only' ? current : current + 1;
+  const current = Math.min(currentWeekNumber(assignment.startDate), assignment.weeks);
+  const lastVisibleWeek = assignment.weekVisibility === 'current_only' ? current : current + 1;
 
   return {
     ...assignment,
-    weekConfigs: assignment.weekConfigs.filter((config) => config.weekNumber <= maxVisibleWeek),
+    weekConfigs: assignment.weekConfigs.filter(
+      (config) => config.weekNumber >= current && config.weekNumber <= lastVisibleWeek,
+    ),
   };
 }
 

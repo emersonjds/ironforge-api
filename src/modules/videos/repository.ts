@@ -1,13 +1,15 @@
 import { and, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
+import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 import {
-  coachAthleteRelations,
   exerciseDemos,
   exercises,
   users,
   videos,
 } from '../../shared/db/schema/index.js';
 import type { ListVideosQuery } from './schema.js';
+
+type Db = Database | Transaction;
 
 export type VideoRecord = typeof videos.$inferSelect;
 export type DemoRecord = typeof exerciseDemos.$inferSelect;
@@ -19,13 +21,14 @@ function visibleToCoach(coachId: string | null) {
   );
 }
 
-export function createVideosRepository(db: Database) {
+export function createVideosRepository() {
   return {
-    async list(coachId: string, query: ListVideosQuery) {
+    async list(db: Db, coachId: string, query: ListVideosQuery) {
       const filters = [visibleToCoach(coachId)];
 
       if (query.status) filters.push(eq(videos.status, query.status));
       if (query.source) filters.push(eq(videos.source, query.source));
+      if (query.owner) filters.push(query.owner === 'mine' ? eq(videos.coachId, coachId) : isNull(videos.coachId));
       if (query.performerGender) filters.push(eq(videos.performerGender, query.performerGender));
       if (query.search) filters.push(ilike(videos.title, `%${query.search}%`));
       if (query.linkedToExerciseId) {
@@ -49,7 +52,7 @@ export function createVideosRepository(db: Database) {
       return { items: rows, total: totals?.value ?? 0 };
     },
 
-    async findVisible(coachId: string | null, id: string) {
+    async findVisible(db: Db, coachId: string | null, id: string) {
       const [row] = await db
         .select()
         .from(videos)
@@ -59,7 +62,7 @@ export function createVideosRepository(db: Database) {
       return row;
     },
 
-    async findOwned(coachId: string, id: string) {
+    async findOwned(db: Db, coachId: string, id: string) {
       const [row] = await db
         .select()
         .from(videos)
@@ -73,30 +76,53 @@ export function createVideosRepository(db: Database) {
       return { row, isPlatform: row.coachId === null };
     },
 
-    async insert(values: typeof videos.$inferInsert) {
+    async insert(db: Db, values: typeof videos.$inferInsert) {
       const [row] = await db.insert(videos).values(values).returning();
 
       return row!;
     },
 
-    async update(id: string, values: Partial<typeof videos.$inferInsert>) {
+    async update(db: Db, coachId: string, id: string, values: Partial<typeof videos.$inferInsert>) {
       const [row] = await db
         .update(videos)
         .set({ ...values, updatedAt: new Date(), version: sql`${videos.version} + 1` })
-        .where(eq(videos.id, id))
+        .where(and(eq(videos.id, id), eq(videos.coachId, coachId), isNull(videos.deletedAt)))
         .returning();
 
-      return row!;
+      return row;
     },
 
-    softDelete(id: string) {
-      return db.transaction(async (tx) => {
-        await tx.delete(exerciseDemos).where(eq(exerciseDemos.videoId, id));
-        await tx
-          .update(videos)
-          .set({ deletedAt: new Date(), updatedAt: new Date() })
-          .where(eq(videos.id, id));
-      });
+    async confirmUpload(db: Db, coachId: string, id: string, sizeBytes: number) {
+      const [row] = await db
+        .update(videos)
+        .set({
+          status: 'ready',
+          errorReason: null,
+          sizeBytes,
+          updatedAt: new Date(),
+          version: sql`${videos.version} + 1`,
+        })
+        .where(
+          and(
+            eq(videos.id, id),
+            eq(videos.coachId, coachId),
+            eq(videos.status, 'pending'),
+            isNull(videos.deletedAt),
+          ),
+        )
+        .returning();
+
+      return row;
+    },
+
+    async softDelete(tx: Transaction, coachId: string, id: string) {
+      await tx
+        .delete(exerciseDemos)
+        .where(and(eq(exerciseDemos.videoId, id), eq(exerciseDemos.coachId, coachId)));
+      await tx
+        .update(videos)
+        .set({ deletedAt: new Date(), updatedAt: new Date() })
+        .where(and(eq(videos.id, id), eq(videos.coachId, coachId)));
     },
 
     /**
@@ -104,22 +130,15 @@ export function createVideosRepository(db: Database) {
      * ending a relationship marks the relation terminated, and an athlete whose
      * coaching ended must stop seeing that coach's videos.
      */
-    async findAthleteCoachId(athleteId: string) {
-      const [row] = await db
-        .select({ coachId: coachAthleteRelations.coachId })
-        .from(coachAthleteRelations)
-        .where(
-          and(
-            eq(coachAthleteRelations.athleteId, athleteId),
-            eq(coachAthleteRelations.status, 'active'),
-          ),
-        )
-        .limit(1);
+    async findAthleteCoachId(db: Db, athleteId: string) {
+      const [row] = await db.execute<{ coachId: string | null }>(
+        sql`select athlete_active_coach_id(${athleteId}::uuid) as "coachId"`,
+      );
 
       return row?.coachId ?? null;
     },
 
-    async exerciseVisible(coachId: string | null, exerciseId: string) {
+    async exerciseVisible(db: Db, coachId: string | null, exerciseId: string) {
       const [row] = await db
         .select({ id: exercises.id })
         .from(exercises)
@@ -137,46 +156,41 @@ export function createVideosRepository(db: Database) {
       return Boolean(row);
     },
 
-    linkDemo(input: {
-      exerciseId: string;
-      videoId: string;
-      coachId: string;
-      isPrimary: boolean;
-      coachNote: string | null;
-    }) {
-      return db.transaction(async (tx) => {
-        if (input.isPrimary) {
-          await tx
-            .update(exerciseDemos)
-            .set({ isPrimary: false })
-            .where(
-              and(
-                eq(exerciseDemos.exerciseId, input.exerciseId),
-                eq(exerciseDemos.coachId, input.coachId),
-              ),
-            );
-        }
+    async linkDemo(
+      tx: Transaction,
+      input: { exerciseId: string; videoId: string; coachId: string; isPrimary: boolean; coachNote: string | null },
+    ) {
+      if (input.isPrimary) {
+        await tx
+          .update(exerciseDemos)
+          .set({ isPrimary: false })
+          .where(
+            and(
+              eq(exerciseDemos.exerciseId, input.exerciseId),
+              eq(exerciseDemos.coachId, input.coachId),
+            ),
+          );
+      }
 
-        const [row] = await tx
-          .insert(exerciseDemos)
-          .values({
-            exerciseId: input.exerciseId,
-            videoId: input.videoId,
-            coachId: input.coachId,
-            isPrimary: input.isPrimary,
-            coachNote: input.coachNote,
-          })
-          .onConflictDoUpdate({
-            target: [exerciseDemos.exerciseId, exerciseDemos.videoId, exerciseDemos.coachId],
-            set: { isPrimary: input.isPrimary, coachNote: input.coachNote },
-          })
-          .returning();
+      const [row] = await tx
+        .insert(exerciseDemos)
+        .values({
+          exerciseId: input.exerciseId,
+          videoId: input.videoId,
+          coachId: input.coachId,
+          isPrimary: input.isPrimary,
+          coachNote: input.coachNote,
+        })
+        .onConflictDoUpdate({
+          target: [exerciseDemos.exerciseId, exerciseDemos.videoId, exerciseDemos.coachId],
+          set: { isPrimary: input.isPrimary, coachNote: input.coachNote },
+        })
+        .returning();
 
-        return row!;
-      });
+      return row!;
     },
 
-    async findOwnDemo(exerciseId: string, videoId: string, coachId: string) {
+    async findOwnDemo(db: Db, exerciseId: string, videoId: string, coachId: string) {
       const [row] = await db
         .select()
         .from(exerciseDemos)
@@ -192,7 +206,7 @@ export function createVideosRepository(db: Database) {
       return row;
     },
 
-    async unlinkDemo(exerciseId: string, videoId: string, coachId: string) {
+    async unlinkDemo(db: Db, exerciseId: string, videoId: string, coachId: string) {
       await db
         .delete(exerciseDemos)
         .where(
@@ -204,7 +218,7 @@ export function createVideosRepository(db: Database) {
         );
     },
 
-    listDemos(exerciseId: string, coachId: string | null, performerGender?: string) {
+    listDemos(db: Db, exerciseId: string, coachId: string | null, performerGender?: string) {
       const filters = [
         eq(exerciseDemos.exerciseId, exerciseId),
         isNull(videos.deletedAt),
