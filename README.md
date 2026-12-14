@@ -32,7 +32,7 @@ Pré-requisitos: **Node 22+**, **npm 10+** e **Docker**.
 ```bash
 npm install
 cp .env.example .env
-docker compose up -d          # Postgres 16 em :5432 e MinIO em :9000
+docker compose up -d          # Postgres 16 em :5432 e S3 local (RustFS) em :9000
 npm run db:migrate               # aplica as migrations
 npm run db:seed                  # popula o catálogo global de exercícios
 npm run db:seed:demo             # cria o personal, o roster de alunos, as fichas e o histórico de demonstração

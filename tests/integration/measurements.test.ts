@@ -431,6 +431,63 @@ describe('measurements', () => {
     expect(response.statusCode).toBe(404);
   });
 
+  it('answers 404 when a coach without the relation completes, lists or edits photos and measurements', async () => {
+    const owner = await registerCoach(app);
+    const stranger = await registerCoach(app, { email: 'stranger@ironforge.test', slug: 'stranger' });
+    const athlete = await registerAthlete(app);
+    await linkCoachAthlete(owner.user.coachId, athlete.user.athleteId);
+
+    const created = await app.inject({
+      method: 'POST',
+      url: `/athletes/${athlete.user.athleteId}/measurements`,
+      headers: bearer(owner.accessToken),
+      payload: measurementPayload(),
+    });
+    const measurementId = created.json().id;
+    const upload = await app.inject({
+      method: 'POST',
+      url: `/measurements/${measurementId}/photos/uploads`,
+      headers: bearer(owner.accessToken),
+      payload: {
+        angle: 'front',
+        takenAt: new Date().toISOString(),
+        contentType: 'image/jpeg',
+        sizeBytes: 16,
+      },
+    });
+    const strangerHeaders = bearer(stranger.accessToken);
+
+    const completeOther = await app.inject({
+      method: 'POST',
+      url: `/photos/${upload.json().photoId}/complete`,
+      headers: strangerHeaders,
+    });
+    const completeMissing = await app.inject({
+      method: 'POST',
+      url: '/photos/00000000-0000-4000-8000-000000000000/complete',
+      headers: strangerHeaders,
+    });
+    const listOther = await app.inject({
+      method: 'GET',
+      url: `/measurements/${measurementId}/photos`,
+      headers: strangerHeaders,
+    });
+    const patchOther = await app.inject({
+      method: 'PATCH',
+      url: `/measurements/${measurementId}`,
+      headers: strangerHeaders,
+      payload: { notes: 'Not my athlete' },
+    });
+
+    expect(completeOther.json().error.code).toBe('PHOTO_NOT_FOUND');
+    expect(completeMissing.json().error.code).toBe('PHOTO_NOT_FOUND');
+    expect(listOther.json().error.code).toBe('MEASUREMENT_NOT_FOUND');
+    expect(patchOther.json().error.code).toBe('MEASUREMENT_NOT_FOUND');
+    expect(
+      [completeOther, completeMissing, listOther, patchOther].map((response) => response.statusCode),
+    ).toEqual([404, 404, 404, 404]);
+  });
+
   it('runs the full photo flow against real object storage without ever leaking the storage key', async () => {
     const coach = await registerCoach(app);
     const athlete = await registerAthlete(app);

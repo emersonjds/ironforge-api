@@ -245,6 +245,65 @@ describe('sessions', () => {
     expect(history.json()[0]).toMatchObject({ weight: 110 });
   });
 
+  it('corrects reps and rir without touching the weight', async () => {
+    const athlete = await registerAthlete(app);
+    const exercise = await seedExercise();
+    const start = await app.inject({
+      method: 'POST',
+      url: '/sessions',
+      headers: bearer(athlete.accessToken),
+      payload: { startedAt: new Date().toISOString() },
+    });
+    const set = await app.inject({
+      method: 'POST',
+      url: `/sessions/${start.json().id}/sets`,
+      headers: bearer(athlete.accessToken),
+      payload: logSetPayload({ exerciseId: exercise.id, weight: 100 }),
+    });
+
+    const corrected = await app.inject({
+      method: 'PATCH',
+      url: `/sets/${set.json().id}`,
+      headers: bearer(athlete.accessToken),
+      payload: { reps: 3, rir: 0 },
+    });
+
+    expect(corrected.statusCode).toBe(200);
+    expect(corrected.json()).toMatchObject({ weight: 100, reps: 3, rir: 0 });
+  });
+
+  it('answers 404 for sessions and sets the athlete does not own', async () => {
+    const athlete = await registerAthlete(app);
+    const exercise = await seedExercise();
+    const missingId = '00000000-0000-4000-8000-000000000000';
+    const headers = bearer(athlete.accessToken);
+
+    const responses = await Promise.all([
+      app.inject({ method: 'GET', url: `/sessions/${missingId}`, headers }),
+      app.inject({
+        method: 'PATCH',
+        url: `/sessions/${missingId}`,
+        headers,
+        payload: { endedAt: new Date().toISOString() },
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/sessions/${missingId}/sets`,
+        headers,
+        payload: logSetPayload({ exerciseId: exercise.id }),
+      }),
+      app.inject({ method: 'PATCH', url: `/sets/${missingId}`, headers, payload: { reps: 5 } }),
+    ]);
+
+    expect(responses.map((response) => response.statusCode)).toEqual([404, 404, 404, 404]);
+    expect(responses.map((response) => response.json().error.code)).toEqual([
+      'SESSION_NOT_FOUND',
+      'SESSION_NOT_FOUND',
+      'SESSION_NOT_FOUND',
+      'SET_NOT_FOUND',
+    ]);
+  });
+
   it('soft deletes a set and invalidates its load history entry', async () => {
     const athlete = await registerAthlete(app);
     const exercise = await seedExercise();
@@ -344,6 +403,82 @@ describe('sessions', () => {
       headers: bearer(coach.accessToken),
     });
     expect(withoutAthleteId.statusCode).toBe(400);
+  });
+
+  it('lists each session with its count of non-deleted sets', async () => {
+    const coach = await registerCoach(app, { email: 'coach-count@ironforge.test', slug: 'coach-count' });
+    const athlete = await registerAthlete(app, { email: 'athlete-count@ironforge.test' });
+    const unrelatedCoach = await registerCoach(app, {
+      email: 'coach-count-x@ironforge.test',
+      slug: 'coach-count-x',
+    });
+    await linkCoachAthlete(coach.user.coachId, athlete.user.athleteId);
+    const exercise = await seedExercise();
+
+    const startSession = async (startedAt: string) => {
+      const start = await app.inject({
+        method: 'POST',
+        url: '/sessions',
+        headers: bearer(athlete.accessToken),
+        payload: { startedAt },
+      });
+      return start.json().id as string;
+    };
+
+    const logSets = async (sessionId: string, count: number) => {
+      const setIds: string[] = [];
+      for (let setIndex = 0; setIndex < count; setIndex += 1) {
+        const set = await app.inject({
+          method: 'POST',
+          url: `/sessions/${sessionId}/sets`,
+          headers: bearer(athlete.accessToken),
+          payload: logSetPayload({ exerciseId: exercise.id, setIndex }),
+        });
+        setIds.push(set.json().id);
+      }
+      return setIds;
+    };
+
+    const threeSetsSession = await startSession('2026-03-03T10:00:00.000Z');
+    await logSets(threeSetsSession, 3);
+
+    const withDeletedSetSession = await startSession('2026-03-02T10:00:00.000Z');
+    const [deletedSetId] = await logSets(withDeletedSetSession, 2);
+    await app.inject({
+      method: 'DELETE',
+      url: `/sets/${deletedSetId}`,
+      headers: bearer(athlete.accessToken),
+    });
+
+    const emptySession = await startSession('2026-03-01T10:00:00.000Z');
+
+    const expectedCounts = [
+      { id: threeSetsSession, setCount: 3 },
+      { id: withDeletedSetSession, setCount: 1 },
+      { id: emptySession, setCount: 0 },
+    ];
+
+    const asCoach = await app.inject({
+      method: 'GET',
+      url: `/sessions?athleteId=${athlete.user.athleteId}`,
+      headers: bearer(coach.accessToken),
+    });
+    expect(asCoach.statusCode).toBe(200);
+    expect(asCoach.json().items).toMatchObject(expectedCounts);
+
+    const asAthlete = await app.inject({
+      method: 'GET',
+      url: '/sessions',
+      headers: bearer(athlete.accessToken),
+    });
+    expect(asAthlete.json().items).toMatchObject(expectedCounts);
+
+    const asUnrelatedCoach = await app.inject({
+      method: 'GET',
+      url: `/sessions?athleteId=${athlete.user.athleteId}`,
+      headers: bearer(unrelatedCoach.accessToken),
+    });
+    expect(asUnrelatedCoach.statusCode).toBe(404);
   });
 
   it('picks the personal record by weight, tie-broken by reps', async () => {
@@ -520,5 +655,22 @@ describe('sessions', () => {
       expect.objectContaining({ totalVolume: 1300, maxWeight: 100 }),
       expect.objectContaining({ totalVolume: 360, maxWeight: 120 }),
     ]);
+  });
+
+  it('filters sessions by date range and personal records by exercise', async () => {
+    const athlete = await registerAthlete(app);
+    const bench = await seedExercise('Bench Press');
+    const squat = await seedExercise('Back Squat');
+    await logSetFor(athlete.accessToken, bench.id, { weight: 80, reps: 5 });
+    await logSetFor(athlete.accessToken, squat.id, { weight: 120, reps: 5 });
+    const get = (url: string) => app.inject({ method: 'GET', url, headers: bearer(athlete.accessToken) });
+
+    const inRange = await get('/sessions?from=2020-01-01T00:00:00Z&to=2100-01-01T00:00:00Z');
+    const future = await get('/sessions?from=2100-01-01T00:00:00Z');
+    const benchRecords = await get(`/load-history/personal-records?exerciseId=${bench.id}`);
+
+    expect(inRange.json().items).toHaveLength(2);
+    expect(future.json().items).toEqual([]);
+    expect(benchRecords.json()).toEqual([expect.objectContaining({ exerciseId: bench.id, weight: 80 })]);
   });
 });

@@ -20,3 +20,10 @@ drizzle/meta/_journal.json.bak
 # Estado de ferramenta, não código do projeto
 .lagune/
 .github/copilot-instructions.md
+
+# Claude Code and tracker config stay local
+.claude/
+.santi
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json

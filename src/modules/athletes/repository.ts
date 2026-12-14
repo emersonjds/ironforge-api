@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Database } from '../../shared/db/client.js';
 import {
@@ -10,6 +10,7 @@ import {
 } from '../../shared/db/schema/index.js';
 import type { relationStatusSchema } from '../../shared/domain/enums.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
+import type { AthleteListQuery } from './schema.js';
 
 type Db = Database | Transaction;
 type RelationStatus = z.infer<typeof relationStatusSchema>;
@@ -53,18 +54,37 @@ const athleteSelection = {
 
 export function createAthleteRepository() {
   return {
-    listForCoach(tx: Db, coachId: string, status?: RelationStatus) {
-      return tx
-        .select(athleteSelection)
+    async listForCoach(tx: Db, coachId: string, query: AthleteListQuery) {
+      const filters: (SQL | undefined)[] = [eq(coachAthleteRelations.coachId, coachId)];
+      if (query.status) filters.push(inArray(coachAthleteRelations.status, query.status));
+      if (query.goal) filters.push(eq(athleteProfiles.goal, query.goal));
+      if (query.q) {
+        const pattern = `%${query.q.replace(/[\\%_]/g, '\\$&')}%`;
+        filters.push(or(ilike(users.displayName, pattern), ilike(users.email, pattern)));
+      }
+      const where = and(...filters);
+
+      const rows = await tx
+        .select({ ...athleteSelection, total: sql<number>`count(*) over()::int` })
         .from(coachAthleteRelations)
         .innerJoin(users, eq(users.id, coachAthleteRelations.athleteId))
         .innerJoin(athleteProfiles, eq(athleteProfiles.userId, coachAthleteRelations.athleteId))
-        .where(
-          status
-            ? and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.status, status))
-            : eq(coachAthleteRelations.coachId, coachId),
-        )
-        .orderBy(desc(coachAthleteRelations.startedAt));
+        .where(where)
+        .orderBy(asc(users.displayName), asc(users.id))
+        .limit(query.limit)
+        .offset(query.offset);
+      const items = rows.map(({ total: _total, ...athlete }) => athlete);
+      if (rows[0]) return { items, total: rows[0].total };
+      if (query.offset === 0) return { items, total: 0 };
+
+      const [totals] = await tx
+        .select({ value: count() })
+        .from(coachAthleteRelations)
+        .innerJoin(users, eq(users.id, coachAthleteRelations.athleteId))
+        .innerJoin(athleteProfiles, eq(athleteProfiles.userId, coachAthleteRelations.athleteId))
+        .where(where);
+
+      return { items, total: totals?.value ?? 0 };
     },
 
     async findForCoach(tx: Db, coachId: string, athleteId: string, status?: RelationStatus) {
@@ -123,7 +143,15 @@ export function createAthleteRepository() {
       return row?.count ?? 0;
     },
 
-    async findActiveCoachPayment(tx: Db, athleteId: string) {
+    async findActiveCoachId(db: Db, athleteId: string) {
+      const [row] = await db.execute<{ coachId: string | null }>(
+        sql`select athlete_active_coach_id(${athleteId}::uuid) as "coachId"`,
+      );
+
+      return row?.coachId ?? null;
+    },
+
+    async findCoachPayment(tx: Db, coachId: string) {
       const [row] = await tx
         .select({
           coachDisplayName: users.displayName,
@@ -132,15 +160,9 @@ export function createAthleteRepository() {
           monthlyPriceCents: coachProfiles.monthlyPriceCents,
           paymentNotes: coachProfiles.paymentNotes,
         })
-        .from(coachAthleteRelations)
-        .innerJoin(coachProfiles, eq(coachProfiles.userId, coachAthleteRelations.coachId))
+        .from(coachProfiles)
         .innerJoin(users, eq(users.id, coachProfiles.userId))
-        .where(
-          and(
-            eq(coachAthleteRelations.athleteId, athleteId),
-            eq(coachAthleteRelations.status, 'active'),
-          ),
-        )
+        .where(eq(coachProfiles.userId, coachId))
         .limit(1);
 
       return row;

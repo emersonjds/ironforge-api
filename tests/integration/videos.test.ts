@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { extractYoutubeVideoId } from '../../src/shared/storage/youtube.js';
-import { exercises } from '../../src/shared/db/schema/index.js';
+import { exercises, videos } from '../../src/shared/db/schema/index.js';
 import { bearer, createTestApp, registerAthlete, registerCoach } from '../helpers/app.js';
 
 const { app, db } = await createTestApp();
@@ -450,6 +450,50 @@ describe('videos', () => {
     });
   });
 
+  it("lists the coach's own videos or the catalog, never another coach's", async () => {
+    const coach = await registerCoach(app);
+    const other = await registerCoach(app, { email: 'other@ironforge.test', slug: 'other-coach' });
+    await app.inject({
+      method: 'POST',
+      url: '/videos/youtube',
+      headers: bearer(coach.accessToken),
+      payload: { url: 'https://youtu.be/rT7DgCr-3pg', title: 'Mine' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/videos/youtube',
+      headers: bearer(other.accessToken),
+      payload: { url: 'https://youtu.be/rT7DgCr-3pg', title: 'Theirs' },
+    });
+    await db.insert(videos).values({
+      coachId: null,
+      source: 'youtube',
+      title: 'Catalog',
+      status: 'ready',
+      youtubeVideoId: 'XSza8hVTlmM',
+    });
+
+    const listTitles = async (query: string) => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/videos?limit=200${query}`,
+        headers: bearer(coach.accessToken),
+      });
+      const body: { items: { title: string; coachId: string | null }[]; total: number } = response.json();
+      return body;
+    };
+
+    const mine = await listTitles('&owner=mine');
+    const catalog = await listTitles('&owner=catalog');
+
+    expect(mine.items.map((video) => video.title)).toEqual(['Mine']);
+    expect(mine.total).toBe(1);
+    expect(catalog.items.map((video) => video.title)).toContain('Catalog');
+    expect(catalog.items.every((video) => video.coachId === null)).toBe(true);
+    expect(catalog.total).toBe(catalog.items.length);
+    expect((await listTitles('')).items.map((video) => video.title)).not.toContain('Theirs');
+  });
+
   it('refuses to change a platform video', async () => {
     const coach = await registerCoach(app);
     const schema = await import('../../src/shared/db/schema/index.js');
@@ -623,5 +667,83 @@ describe('videos', () => {
 
     expect(response.statusCode).toBe(404);
     expect(response.json().error.code).toBe('EXERCISE_NOT_FOUND');
+  });
+});
+
+describe('video edge cases', () => {
+  const seedReadyUpload = async (coachId: string, storageKey: string | null) => {
+    const [row] = await db
+      .insert(videos)
+      .values({ coachId, source: 'upload', title: 'Stored cue', status: 'ready', storageKey })
+      .returning({ id: videos.id });
+
+    return row!.id;
+  };
+
+  const getVideo = (accessToken: string, id: string) =>
+    app.inject({ method: 'GET', url: `/videos/${id}`, headers: bearer(accessToken) });
+
+  it('reports a ready upload without a stored file as unavailable', async () => {
+    const coach = await registerCoach(app);
+    const id = await seedReadyUpload(coach.user.coachId, null);
+
+    const response = await getVideo(coach.accessToken, id);
+
+    expect(response.json().playback).toEqual({
+      kind: 'unavailable',
+      reason: 'Video has no stored file.',
+    });
+  });
+
+  it('reports a stored upload as unavailable when object storage is not configured', async () => {
+    const coach = await registerCoach(app);
+    const id = await seedReadyUpload(coach.user.coachId, `coaches/${coach.user.coachId}/videos/a.mp4`);
+
+    const response = await getVideo(coach.accessToken, id);
+
+    expect(response.json().playback).toEqual({
+      kind: 'unavailable',
+      reason: 'Object storage is not configured.',
+    });
+  });
+
+  it('renames a video without touching its verification', async () => {
+    const coach = await registerCoach(app);
+    const id = await seedReadyUpload(coach.user.coachId, null);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/videos/${id}`,
+      headers: bearer(coach.accessToken),
+      payload: { title: 'Renamed cue' },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().title).toBe('Renamed cue');
+  });
+
+  it('keeps the untouched field of a demo link on a partial update', async () => {
+    const coach = await registerCoach(app);
+    const exerciseId = await seedGlobalExercise();
+    const videoId = await seedReadyUpload(coach.user.coachId, null);
+    await app.inject({
+      method: 'POST',
+      url: `/exercises/${exerciseId}/demos`,
+      headers: bearer(coach.accessToken),
+      payload: { videoId, isPrimary: true, coachNote: 'Brace first' },
+    });
+    const patchDemo = (payload: Record<string, unknown>) =>
+      app.inject({
+        method: 'PATCH',
+        url: `/exercises/${exerciseId}/demos/${videoId}`,
+        headers: bearer(coach.accessToken),
+        payload,
+      });
+
+    const noteOnly = await patchDemo({ coachNote: 'Knees out' });
+    const primaryOnly = await patchDemo({ isPrimary: false });
+
+    expect(noteOnly.json()).toMatchObject({ isPrimary: true, coachNote: 'Knees out' });
+    expect(primaryOnly.json()).toMatchObject({ isPrimary: false, coachNote: 'Knees out' });
   });
 });

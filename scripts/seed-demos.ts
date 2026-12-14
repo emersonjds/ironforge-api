@@ -28,6 +28,10 @@ export async function linkPlatformDemos(db: Database) {
       .where(and(eq(videos.youtubeVideoId, demo.youtubeId), isNull(videos.coachId)))
       .limit(1);
 
+    if (existing) {
+      await db.update(videos).set({ title: demo.exerciseName }).where(eq(videos.id, existing.id));
+    }
+
     const videoId =
       existing?.id ??
       (
@@ -36,7 +40,7 @@ export async function linkPlatformDemos(db: Database) {
           .values({
             coachId: null,
             source: 'youtube',
-            title: demo.title,
+            title: demo.exerciseName,
             status: 'ready',
             youtubeVideoId: demo.youtubeId,
             thumbnailUrl: youtubeUrls(demo.youtubeId).thumbnailUrl,

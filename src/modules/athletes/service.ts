@@ -64,8 +64,8 @@ export function createAthleteService(deps: {
       return getOwnProfile(athleteId);
     },
 
-    list(coachId: string, status?: AthleteListQuery['status']) {
-      return withTenant(db, coachId, (tx) => repository.listForCoach(tx, coachId, status));
+    list(coachId: string, query: AthleteListQuery) {
+      return withTenant(db, coachId, (tx) => repository.listForCoach(tx, coachId, query));
     },
 
     get(coachId: string, athleteId: string) {
@@ -136,7 +136,10 @@ export function createAthleteService(deps: {
     },
 
     async getCoachPayment(athleteId: string) {
-      const payment = await repository.findActiveCoachPayment(db, athleteId);
+      const coachId = await repository.findActiveCoachId(db, athleteId);
+      const payment = coachId
+        ? await withTenant(db, coachId, (tx) => repository.findCoachPayment(tx, coachId))
+        : undefined;
 
       if (!payment) {
         throw new NotFoundError('COACH_NOT_FOUND', 'No active coach found for this athlete.');
