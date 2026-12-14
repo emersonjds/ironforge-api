@@ -62,12 +62,18 @@ export function createExercisesService(deps: { db: Database; repository: Exercis
     },
 
     async update(coachId: string, id: string, body: UpdateExerciseBody) {
-      return withTenant(db, coachId, async (tx) => {
+      const updated = await withTenant(db, coachId, async (tx) => {
         await requireOwnedExercise(tx, coachId, id);
         await requireVisibleBase(tx, coachId, body.baseExerciseId);
 
         return repository.update(tx, coachId, id, body);
       });
+
+      if (!updated) {
+        throw new NotFoundError('EXERCISE_NOT_FOUND', 'Exercise not found.');
+      }
+
+      return updated;
     },
 
     async remove(coachId: string, id: string) {
