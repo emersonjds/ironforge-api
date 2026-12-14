@@ -23,6 +23,14 @@ export function createExercisesService(deps: { repository: ExercisesRepository }
     return exercise;
   }
 
+  async function requireVisibleBase(coachId: string, baseExerciseId: string | null | undefined) {
+    if (!baseExerciseId) return;
+
+    if (!(await repository.findVisibleById(coachId, baseExerciseId))) {
+      throw new NotFoundError('BASE_EXERCISE_NOT_FOUND', 'Base exercise not found.');
+    }
+  }
+
   return {
     async list(coachId: string | null, query: ListExercisesQuery) {
       const { items, total } = await repository.list(coachId, query);
@@ -40,12 +48,15 @@ export function createExercisesService(deps: { repository: ExercisesRepository }
       return exercise;
     },
 
-    create(coachId: string, body: CreateExerciseBody) {
+    async create(coachId: string, body: CreateExerciseBody) {
+      await requireVisibleBase(coachId, body.baseExerciseId);
+
       return repository.create(coachId, body);
     },
 
     async update(coachId: string, id: string, body: UpdateExerciseBody) {
       await requireOwnedExercise(coachId, id);
+      await requireVisibleBase(coachId, body.baseExerciseId);
 
       return repository.update(id, body);
     },
