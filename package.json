@@ -24,6 +24,7 @@
     "openapi:generate": "tsx --env-file-if-exists=.env scripts/generate-openapi.ts",
     "check:storage": "tsx --env-file-if-exists=.env scripts/check-storage.ts",
     "db:seed:demo": "tsx --env-file-if-exists=.env scripts/seed-demo-account.ts",
+    "smoke:pilot": "tsx scripts/smoke-pilot.ts",
     "lint:fix": "biome check --write .",
     "format": "biome format --write ."
   },
