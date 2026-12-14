@@ -355,6 +355,118 @@ describe('exercises', () => {
     ]);
   });
 
+  it('filters by owner, mine returning only the caller custom and catalog only globals, in items and total', async () => {
+    const global = await seedGlobalExercise({ name: 'Catalog Squat', primaryMuscle: 'quads' });
+    const coach = await registerCoach(app);
+    const otherCoach = await registerCoach(app, { email: 'other@ironforge.test', slug: 'other-coach' });
+
+    await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+      payload: createBody({ name: 'My Custom Curl' }),
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(otherCoach.accessToken),
+      payload: createBody({ name: 'Their Custom Curl' }),
+    });
+
+    const listByOwner = async (owner: string) => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/exercises?owner=${owner}`,
+        headers: bearer(coach.accessToken),
+      });
+      const body = response.json();
+
+      return { names: body.items.map((item: { name: string }) => item.name), total: body.total };
+    };
+
+    expect(await listByOwner('mine')).toEqual({ names: ['My Custom Curl'], total: 1 });
+    expect(await listByOwner('catalog')).toEqual({ names: [global.name], total: 1 });
+  });
+
+  it('returns no exercise to an athlete filtering by owner mine', async () => {
+    await seedGlobalExercise();
+    const athlete = await registerAthlete(app);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/exercises?owner=mine',
+      headers: bearer(athlete.accessToken),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ items: [], total: 0 });
+  });
+
+  it('accepts a catalog or own base exercise and answers 404 for another coach or unknown base', async () => {
+    const catalogBase = await seedGlobalExercise({ name: 'Catalog Curl', primaryMuscle: 'biceps' });
+    const coach = await registerCoach(app);
+    const otherCoach = await registerCoach(app, { email: 'other@ironforge.test', slug: 'other-coach' });
+
+    const theirs = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(otherCoach.accessToken),
+      payload: createBody({ name: 'Their Custom Curl' }),
+    });
+
+    const variation = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+      payload: createBody({ name: 'My Curl Variation', baseExerciseId: catalogBase.id }),
+    });
+    expect(variation.statusCode).toBe(201);
+    expect(variation.json().baseExerciseId).toBe(catalogBase.id);
+
+    const ownBased = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+      payload: createBody({ name: 'My Second Variation', baseExerciseId: variation.json().id }),
+    });
+    expect(ownBased.statusCode).toBe(201);
+
+    const fromOtherCoach = await app.inject({
+      method: 'POST',
+      url: '/exercises',
+      headers: bearer(coach.accessToken),
+      payload: createBody({ name: 'Stolen Base', baseExerciseId: theirs.json().id }),
+    });
+    expect(fromOtherCoach.statusCode).toBe(404);
+    expect(fromOtherCoach.json().error.code).toBe('BASE_EXERCISE_NOT_FOUND');
+
+    const unknownOnUpdate = await app.inject({
+      method: 'PATCH',
+      url: `/exercises/${variation.json().id}`,
+      headers: bearer(coach.accessToken),
+      payload: { baseExerciseId: '00000000-0000-4000-8000-000000000000' },
+    });
+    expect(unknownOnUpdate.statusCode).toBe(404);
+    expect(unknownOnUpdate.json().error.code).toBe('BASE_EXERCISE_NOT_FOUND');
+
+    const otherOnUpdate = await app.inject({
+      method: 'PATCH',
+      url: `/exercises/${variation.json().id}`,
+      headers: bearer(coach.accessToken),
+      payload: { baseExerciseId: theirs.json().id },
+    });
+    expect(otherOnUpdate.statusCode).toBe(404);
+
+    const cleared = await app.inject({
+      method: 'PATCH',
+      url: `/exercises/${variation.json().id}`,
+      headers: bearer(coach.accessToken),
+      payload: { baseExerciseId: null },
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json().baseExerciseId).toBeNull();
+  });
+
   it('paginates with limit and offset', async () => {
     const coach = await registerCoach(app);
 
