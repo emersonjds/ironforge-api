@@ -26,6 +26,7 @@ export function createVideosRepository(db: Database) {
 
       if (query.status) filters.push(eq(videos.status, query.status));
       if (query.source) filters.push(eq(videos.source, query.source));
+      if (query.owner) filters.push(query.owner === 'mine' ? eq(videos.coachId, coachId) : isNull(videos.coachId));
       if (query.performerGender) filters.push(eq(videos.performerGender, query.performerGender));
       if (query.search) filters.push(ilike(videos.title, `%${query.search}%`));
       if (query.linkedToExerciseId) {

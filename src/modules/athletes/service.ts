@@ -64,8 +64,8 @@ export function createAthleteService(deps: {
       return getOwnProfile(athleteId);
     },
 
-    list(coachId: string, status?: AthleteListQuery['status']) {
-      return withTenant(db, coachId, (tx) => repository.listForCoach(tx, coachId, status));
+    list(coachId: string, query: AthleteListQuery) {
+      return withTenant(db, coachId, (tx) => repository.listForCoach(tx, coachId, query));
     },
 
     get(coachId: string, athleteId: string) {
