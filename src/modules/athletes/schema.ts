@@ -10,7 +10,11 @@ import {
 } from '../../shared/domain/enums.js';
 
 export const athleteListQuerySchema = z.object({
-  status: relationStatusSchema.optional(),
+  status: z
+    .union([relationStatusSchema, z.array(relationStatusSchema)])
+    .transform((status) => [status].flat())
+    .optional(),
+  goal: goalSchema.optional(),
   q: z.string().trim().min(1).max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),

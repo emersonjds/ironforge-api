@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Database } from '../../shared/db/client.js';
 import {
@@ -56,15 +56,16 @@ export function createAthleteRepository() {
   return {
     async listForCoach(tx: Db, coachId: string, query: AthleteListQuery) {
       const filters: (SQL | undefined)[] = [eq(coachAthleteRelations.coachId, coachId)];
-      if (query.status) filters.push(eq(coachAthleteRelations.status, query.status));
+      if (query.status) filters.push(inArray(coachAthleteRelations.status, query.status));
+      if (query.goal) filters.push(eq(athleteProfiles.goal, query.goal));
       if (query.q) {
         const pattern = `%${query.q.replace(/[\\%_]/g, '\\$&')}%`;
         filters.push(or(ilike(users.displayName, pattern), ilike(users.email, pattern)));
       }
       const where = and(...filters);
 
-      const items = await tx
-        .select(athleteSelection)
+      const rows = await tx
+        .select({ ...athleteSelection, total: sql<number>`count(*) over()::int` })
         .from(coachAthleteRelations)
         .innerJoin(users, eq(users.id, coachAthleteRelations.athleteId))
         .innerJoin(athleteProfiles, eq(athleteProfiles.userId, coachAthleteRelations.athleteId))
@@ -72,6 +73,10 @@ export function createAthleteRepository() {
         .orderBy(asc(users.displayName), asc(users.id))
         .limit(query.limit)
         .offset(query.offset);
+      const items = rows.map(({ total: _total, ...athlete }) => athlete);
+      if (rows[0]) return { items, total: rows[0].total };
+      if (query.offset === 0) return { items, total: 0 };
+
       const [totals] = await tx
         .select({ value: count() })
         .from(coachAthleteRelations)
