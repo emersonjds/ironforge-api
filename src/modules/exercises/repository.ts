@@ -69,6 +69,14 @@ export function createExercisesRepository(db: Database) {
         conditions.push(eq(exercises.baseExerciseId, query.baseExerciseId));
       }
 
+      if (query.owner === 'mine') {
+        conditions.push(coachId ? eq(exercises.ownerCoachId, coachId) : sql`false`);
+      }
+
+      if (query.owner === 'catalog') {
+        conditions.push(isNull(exercises.ownerCoachId));
+      }
+
       if (query.search) {
         conditions.push(ilike(exercises.name, `%${query.search}%`));
       }
