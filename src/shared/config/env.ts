@@ -46,6 +46,8 @@ const envSchema = z
      * Set to the platform's edge subnet, or `loopback,linklocal,uniquelocal`.
      */
     TRUSTED_PROXIES: z.string().default(''),
+    /** `disable` only for a database reached over an encrypted private network (Railway). */
+    DATABASE_SSL: z.enum(['verify-full', 'disable']).default('verify-full'),
     /**
      * Both empty disables sending: every flow still works and the message goes
      * nowhere. The sending domain needs SPF and DKIM verified at the provider,
