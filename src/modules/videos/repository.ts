@@ -2,7 +2,6 @@ import { and, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
 import {
-  coachAthleteRelations,
   exerciseDemos,
   exercises,
   users,
@@ -87,14 +86,39 @@ export function createVideosRepository() {
       const [row] = await db
         .update(videos)
         .set({ ...values, updatedAt: new Date(), version: sql`${videos.version} + 1` })
-        .where(and(eq(videos.id, id), eq(videos.coachId, coachId)))
+        .where(and(eq(videos.id, id), eq(videos.coachId, coachId), isNull(videos.deletedAt)))
         .returning();
 
-      return row!;
+      return row;
+    },
+
+    async confirmUpload(db: Db, coachId: string, id: string, sizeBytes: number) {
+      const [row] = await db
+        .update(videos)
+        .set({
+          status: 'ready',
+          errorReason: null,
+          sizeBytes,
+          updatedAt: new Date(),
+          version: sql`${videos.version} + 1`,
+        })
+        .where(
+          and(
+            eq(videos.id, id),
+            eq(videos.coachId, coachId),
+            eq(videos.status, 'pending'),
+            isNull(videos.deletedAt),
+          ),
+        )
+        .returning();
+
+      return row;
     },
 
     async softDelete(tx: Transaction, coachId: string, id: string) {
-      await tx.delete(exerciseDemos).where(eq(exerciseDemos.videoId, id));
+      await tx
+        .delete(exerciseDemos)
+        .where(and(eq(exerciseDemos.videoId, id), eq(exerciseDemos.coachId, coachId)));
       await tx
         .update(videos)
         .set({ deletedAt: new Date(), updatedAt: new Date() })
@@ -107,16 +131,9 @@ export function createVideosRepository() {
      * coaching ended must stop seeing that coach's videos.
      */
     async findAthleteCoachId(db: Db, athleteId: string) {
-      const [row] = await db
-        .select({ coachId: coachAthleteRelations.coachId })
-        .from(coachAthleteRelations)
-        .where(
-          and(
-            eq(coachAthleteRelations.athleteId, athleteId),
-            eq(coachAthleteRelations.status, 'active'),
-          ),
-        )
-        .limit(1);
+      const [row] = await db.execute<{ coachId: string | null }>(
+        sql`select athlete_active_coach_id(${athleteId}::uuid) as "coachId"`,
+      );
 
       return row?.coachId ?? null;
     },

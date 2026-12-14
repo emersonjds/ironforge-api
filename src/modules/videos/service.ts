@@ -184,35 +184,35 @@ export function createVideosService(deps: {
 
     async completeUpload(coachId: string, id: string) {
       const objectStorage = requireStorage();
-      const updated = await withTenant(db, coachId, async (tx) => {
-        const video = await requireOwnVideo(tx, coachId, id);
+      const video = await withTenant(db, coachId, (tx) => requireOwnVideo(tx, coachId, id));
 
-        if (video.source !== 'upload' || !video.storageKey) {
-          throw new BadRequestError('NOT_AN_UPLOAD', 'This video was not created as an upload.');
-        }
+      if (video.source !== 'upload' || !video.storageKey) {
+        throw new BadRequestError('NOT_AN_UPLOAD', 'This video was not created as an upload.');
+      }
 
-        const storedSize = await objectStorage.objectSize(video.storageKey);
+      const storedSize = await objectStorage.objectSize(video.storageKey);
 
-        if (storedSize === null) {
-          throw new ConflictError('UPLOAD_NOT_FOUND', 'No uploaded object found for this video.');
-        }
+      if (storedSize === null) {
+        throw new ConflictError('UPLOAD_NOT_FOUND', 'No uploaded object found for this video.');
+      }
 
-        if (video.sizeBytes !== null && storedSize !== video.sizeBytes) {
-          throw new ConflictError(
-            'UPLOAD_SIZE_MISMATCH',
-            'The stored file does not match the size declared when the upload was requested.',
-            { declared: video.sizeBytes, stored: storedSize },
-          );
-        }
+      if (video.sizeBytes !== null && storedSize !== video.sizeBytes) {
+        throw new ConflictError(
+          'UPLOAD_SIZE_MISMATCH',
+          'The stored file does not match the size declared when the upload was requested.',
+          { declared: video.sizeBytes, stored: storedSize },
+        );
+      }
 
-        return repository.update(tx, coachId, id, {
-          status: 'ready',
-          errorReason: null,
-          sizeBytes: storedSize,
-        });
-      });
+      const confirmed = await withTenant(db, coachId, (tx) =>
+        repository.confirmUpload(tx, coachId, id, storedSize),
+      );
 
-      return { ...updated, playback: await resolvePlayback(updated) };
+      if (!confirmed) {
+        throw new ConflictError('UPLOAD_NOT_PENDING', 'This upload is no longer pending.');
+      }
+
+      return { ...confirmed, playback: await resolvePlayback(confirmed) };
     },
 
     async createFromYoutube(coachId: string, body: CreateYoutubeBody) {
@@ -256,7 +256,7 @@ export function createVideosService(deps: {
             ? { verifiedBy: coachId, verifiedAt: new Date() }
             : { verifiedBy: null, verifiedAt: null };
 
-      return withTenant(db, coachId, async (tx) => {
+      const updated = await withTenant(db, coachId, async (tx) => {
         await requireOwnVideo(tx, coachId, id);
 
         return repository.update(tx, coachId, id, {
@@ -265,6 +265,12 @@ export function createVideosService(deps: {
           ...verification,
         });
       });
+
+      if (!updated) {
+        throw new NotFoundError('VIDEO_NOT_FOUND', 'Video not found.');
+      }
+
+      return updated;
     },
 
     async remove(coachId: string, id: string) {
