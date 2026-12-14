@@ -35,6 +35,10 @@ if (env.NODE_ENV === 'production' && process.env.SEED_DEMO_ALLOW_PRODUCTION !== 
 
 const PASSWORD = process.env.SEED_DEMO_PASSWORD ?? 'ironforge-dev-seed-9821';
 const PANEL_URL = process.env.SEED_DEMO_PANEL_URL ?? 'http://localhost:3000';
+const COACH_EMAIL = process.env.SEED_DEMO_COACH_EMAIL ?? 'personal@ironforge.test';
+const COACH_NAME = process.env.SEED_DEMO_COACH_NAME ?? 'João Personal';
+const COACH_SLUG = process.env.SEED_DEMO_COACH_SLUG ?? 'joao-personal';
+const SINGLE_ATHLETE = process.env.SEED_DEMO_ATHLETE?.split('|');
 
 const { db, client } = createDatabase(env.DATABASE_URL, 1);
 
@@ -560,13 +564,13 @@ async function upsertUser(email: string, displayName: string) {
 }
 
 async function seedCoach() {
-  const coachUser = await upsertUser('personal@ironforge.test', 'João Personal');
+  const coachUser = await upsertUser(COACH_EMAIL, COACH_NAME);
 
   await db
     .insert(coachProfiles)
     .values({
       userId: coachUser.id,
-      slug: 'joao-personal',
+      slug: COACH_SLUG,
       bio: 'Personal trainer há 10 anos, especialista em hipertrofia e força. Atendimento presencial e online.',
       cref: '012345-G/SP',
       specialties: ['chest', 'back_lats', 'quads'],
@@ -574,7 +578,7 @@ async function seedCoach() {
     .onConflictDoUpdate({
       target: coachProfiles.userId,
       set: {
-        slug: 'joao-personal',
+        slug: COACH_SLUG,
         bio: 'Personal trainer há 10 anos, especialista em hipertrofia e força. Atendimento presencial e online.',
         cref: '012345-G/SP',
         specialties: ['chest', 'back_lats', 'quads'],
@@ -940,7 +944,11 @@ async function main() {
     measurementCount: number;
   }[] = [];
 
-  for (const spec of ATHLETES) {
+  const athletes: AthleteSpec[] = SINGLE_ATHLETE
+    ? [{ ...ATHLETES[0]!, email: SINGLE_ATHLETE[0]!, displayName: SINGLE_ATHLETE[1] ?? SINGLE_ATHLETE[0]! }]
+    : ATHLETES;
+
+  for (const spec of athletes) {
     const athleteUser = await seedAthlete(coachUser.id, spec);
 
     if (spec.templateKey) {
@@ -971,7 +979,7 @@ async function main() {
 
   console.log('Demo data ready.');
   console.log(`  panel:   ${PANEL_URL}`);
-  console.log(`  coach:   personal@ironforge.test / ${PASSWORD}`);
+  console.log(`  coach:   ${COACH_EMAIL} / ${PASSWORD}`);
   console.log('  athletes:');
 
   for (const { spec, sessionCount, measurementCount } of summaries) {
