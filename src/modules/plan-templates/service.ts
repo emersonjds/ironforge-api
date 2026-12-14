@@ -12,10 +12,7 @@ import type {
   UpdatePlanTemplateBody,
 } from './schema.js';
 
-export function createPlanTemplateService(deps: {
-  db: Database;
-  repository: PlanTemplatesRepository;
-}) {
+export function createPlanTemplateService(deps: { db: Database; repository: PlanTemplatesRepository }) {
   const { db, repository } = deps;
 
   async function assertExercisesVisible(tx: Transaction, coachId: string, days: PlanDay[]) {

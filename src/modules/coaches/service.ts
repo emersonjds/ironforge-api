@@ -1,6 +1,6 @@
 import type { Database } from '../../shared/db/client.js';
 import { ConflictError, NotFoundError } from '../../shared/http/errors.js';
-import { withTenant, type Transaction } from '../../shared/tenancy/with-tenant.js';
+import { type Transaction, withTenant } from '../../shared/tenancy/with-tenant.js';
 import type { CoachRepository } from './repository.js';
 import type { UpdateCoachBody } from './schema.js';
 

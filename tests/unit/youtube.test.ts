@@ -49,10 +49,7 @@ describe('checkYoutubeEmbeddable', () => {
   });
 
   it('rejects a video whose owner blocked embedding', async () => {
-    stubFetch(
-      Response.json({ title: 'Squat' }),
-      new Response('{"playableInEmbed":false}'),
-    );
+    stubFetch(Response.json({ title: 'Squat' }), new Response('{"playableInEmbed":false}'));
 
     expect(await checkYoutubeEmbeddable(VIDEO_ID)).toEqual({ embeddable: false });
   });

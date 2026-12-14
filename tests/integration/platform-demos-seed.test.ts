@@ -36,7 +36,10 @@ describe('platform demo videos seed', () => {
       expect(row.title).toBe(row.exerciseName);
     }
 
-    const [crunch] = await db.select({ title: videos.title }).from(videos).where(eq(videos.youtubeVideoId, 'kbwnfTu9p3M'));
+    const [crunch] = await db
+      .select({ title: videos.title })
+      .from(videos)
+      .where(eq(videos.youtubeVideoId, 'kbwnfTu9p3M'));
     expect(crunch?.title).toBe('Abdominal na polia');
   });
 

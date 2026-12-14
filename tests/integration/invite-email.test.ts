@@ -21,9 +21,7 @@ function createInvite(token: string) {
 
 describe('invite email', () => {
   it('sends the invite to the athlete address', async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(null, { status: 200 }));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 200 }));
     const session = await registerCoach(app);
 
     const response = await createInvite(session.accessToken);
@@ -48,9 +46,7 @@ describe('invite email', () => {
   });
 
   it('does not try to send when the invite has no address', async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(null, { status: 200 }));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 200 }));
     const session = await registerCoach(app);
 
     const response = await app.inject({

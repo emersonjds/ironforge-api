@@ -1,13 +1,4 @@
-import {
-  boolean,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { performerGenderEnum, videoSourceEnum, videoStatusEnum } from './enums.js';
 import { exercises } from './exercises.js';
 import { coachProfiles, users } from './identity.js';
@@ -37,10 +28,7 @@ export const videos = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [
-    index('videos_coach_idx').on(table.coachId),
-    index('videos_status_idx').on(table.status),
-  ],
+  (table) => [index('videos_coach_idx').on(table.coachId), index('videos_status_idx').on(table.status)],
 );
 
 /**

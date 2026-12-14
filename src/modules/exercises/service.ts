@@ -1,6 +1,6 @@
 import type { Database } from '../../shared/db/client.js';
 import { ForbiddenError, NotFoundError } from '../../shared/http/errors.js';
-import { withTenant, type Transaction } from '../../shared/tenancy/with-tenant.js';
+import { type Transaction, withTenant } from '../../shared/tenancy/with-tenant.js';
 import type { ExercisesRepository } from './repository.js';
 import type { CreateExerciseBody, ListExercisesQuery, UpdateExerciseBody } from './schema.js';
 
@@ -28,7 +28,11 @@ export function createExercisesService(deps: { db: Database; repository: Exercis
     return exercise;
   }
 
-  async function requireVisibleBase(tx: Transaction, coachId: string, baseExerciseId: string | null | undefined) {
+  async function requireVisibleBase(
+    tx: Transaction,
+    coachId: string,
+    baseExerciseId: string | null | undefined,
+  ) {
     if (!baseExerciseId) return;
 
     if (!(await repository.findVisibleById(tx, coachId, baseExerciseId))) {

@@ -63,9 +63,7 @@ export function createAssignmentsService(deps: {
       const template = await planTemplates.getById(coachId, templateId);
 
       return withTenant(db, coachId, async (tx) => {
-        const activeAthletes = await repository.findActiveAthleteIds(tx, coachId, [
-          body.athleteId,
-        ]);
+        const activeAthletes = await repository.findActiveAthleteIds(tx, coachId, [body.athleteId]);
 
         if (!activeAthletes.has(body.athleteId)) {
           throw new NotFoundError('ATHLETE_NOT_FOUND', 'Athlete not found for this coach.');
@@ -101,11 +99,7 @@ export function createAssignmentsService(deps: {
       const uniqueAthleteIds = [...new Set(body.athleteIds)];
 
       return withTenant(db, coachId, async (tx) => {
-        const activeAthletes = await repository.findActiveAthleteIds(
-          tx,
-          coachId,
-          uniqueAthleteIds,
-        );
+        const activeAthletes = await repository.findActiveAthleteIds(tx, coachId, uniqueAthleteIds);
         const invalidAthleteIds = uniqueAthleteIds.filter((id) => !activeAthletes.has(id));
 
         if (invalidAthleteIds.length > 0) {
@@ -170,10 +164,7 @@ export function createAssignmentsService(deps: {
 
     async update(coachId: string, id: string, body: UpdateAssignmentBody) {
       if (body.days !== undefined) {
-        throw new BadRequestError(
-          'SNAPSHOT_IMMUTABLE',
-          'The assigned plan snapshot cannot be modified.',
-        );
+        throw new BadRequestError('SNAPSHOT_IMMUTABLE', 'The assigned plan snapshot cannot be modified.');
       }
 
       return withTenant(db, coachId, async (tx) => {

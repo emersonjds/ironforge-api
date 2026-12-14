@@ -5,7 +5,6 @@ import { errorResponses } from '../../shared/http/openapi.js';
 import { createNotificationsRepository } from '../notifications/repository.js';
 import { createNotificationsService } from '../notifications/service.js';
 import { createSessionsRepository } from './repository.js';
-import { createSessionsService } from './service.js';
 import {
   listSessionsQuerySchema,
   loadHistoryEntrySchema,
@@ -25,6 +24,7 @@ import {
   updateSessionBodySchema,
   updateSetBodySchema,
 } from './schema.js';
+import { createSessionsService } from './service.js';
 
 export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
   const notifications = createNotificationsService({
@@ -88,7 +88,8 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['sessions'],
         operationId: 'logSet',
         summary: 'Log a set for the authenticated athlete, idempotent by client-supplied id',
-        description: 'Retrying with the same `id` never duplicates the set; it responds with 409 instead of a fresh 201.',
+        description:
+          'Retrying with the same `id` never duplicates the set; it responds with 409 instead of a fresh 201.',
         security: [{ bearerAuth: [] }],
         params: sessionIdParamsSchema,
         body: logSetBodySchema,
@@ -189,7 +190,8 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: {
         tags: ['sessions'],
         operationId: 'listLoadHistory',
-        summary: 'List the most recent non-invalidated load history entries, across all exercises or filtered by one',
+        summary:
+          'List the most recent non-invalidated load history entries, across all exercises or filtered by one',
         description:
           'Warmup sets never create a load history entry, so they never appear here. Omitting `exerciseId` returns the series across every exercise. A coach caller must pass `athleteId`.',
         security: [{ bearerAuth: [] }],
@@ -226,7 +228,8 @@ export const sessionsRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['sessions'],
         operationId: 'listPersonalRecords',
         summary: 'Best set per exercise by weight, tie-broken by reps',
-        description: 'Warmup sets are excluded, since they never enter load history. A coach caller must pass `athleteId`.',
+        description:
+          'Warmup sets are excluded, since they never enter load history. A coach caller must pass `athleteId`.',
         security: [{ bearerAuth: [] }],
         querystring: personalRecordsQuerySchema,
         response: { 200: z.array(personalRecordSchema), ...errorResponses(400, 401, 403) },

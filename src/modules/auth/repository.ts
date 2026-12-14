@@ -97,9 +97,7 @@ export function createAuthRepository(db: Database) {
       const [row] = await db
         .select({ count: sql<number>`count(*)::int` })
         .from(coachAthleteRelations)
-        .where(
-          and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.status, 'active')),
-        );
+        .where(and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.status, 'active')));
 
       return row?.count ?? 0;
     },
@@ -228,10 +226,7 @@ export function createAuthRepository(db: Database) {
 
         if (claimed.length === 0) return false;
 
-        await tx
-          .update(users)
-          .set({ passwordHash, updatedAt: new Date() })
-          .where(eq(users.id, userId));
+        await tx.update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, userId));
 
         await tx
           .update(refreshTokens)
@@ -264,10 +259,7 @@ export function createAuthRepository(db: Database) {
     },
 
     async resetFailedAttempts(userId: string) {
-      await db
-        .update(users)
-        .set({ failedLoginAttempts: 0, lockedUntil: null })
-        .where(eq(users.id, userId));
+      await db.update(users).set({ failedLoginAttempts: 0, lockedUntil: null }).where(eq(users.id, userId));
     },
   };
 }

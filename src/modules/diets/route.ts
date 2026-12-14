@@ -94,7 +94,8 @@ export const dietsRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['diets'],
         operationId: 'updateDietTemplate',
         summary: 'Update a diet template',
-        description: 'Editing a template never touches diets already assigned from it; those keep their frozen snapshot.',
+        description:
+          'Editing a template never touches diets already assigned from it; those keep their frozen snapshot.',
         security: [{ bearerAuth: [] }],
         params: dietTemplateIdParamsSchema,
         body: updateDietTemplateBodySchema,
@@ -137,7 +138,8 @@ export const dietsRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['diets'],
         operationId: 'assignDietTemplate',
         summary: 'Assign a diet template to a single athlete',
-        description: 'Copies the template name and content into a frozen snapshot; later edits to the template do not affect this assignment.',
+        description:
+          'Copies the template name and content into a frozen snapshot; later edits to the template do not affect this assignment.',
         security: [{ bearerAuth: [] }],
         params: dietTemplateIdParamsSchema,
         body: assignDietBodySchema,
@@ -160,7 +162,8 @@ export const dietsRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['diets'],
         operationId: 'bulkAssignDietTemplate',
         summary: 'Assign a diet template to many athletes in one transaction',
-        description: 'All-or-nothing: if any athlete is invalid, or the batch exceeds the size limit, no assignment is created.',
+        description:
+          'All-or-nothing: if any athlete is invalid, or the batch exceeds the size limit, no assignment is created.',
         security: [{ bearerAuth: [] }],
         params: dietTemplateIdParamsSchema,
         body: bulkAssignDietBodySchema,
