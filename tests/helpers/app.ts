@@ -3,7 +3,7 @@ import { afterAll, beforeEach, expect } from 'vitest';
 import { loadEnv } from '../../src/shared/config/env.js';
 import { createDatabase } from '../../src/shared/db/client.js';
 import { buildApp } from '../../src/shared/http/app.js';
-import { TEST_ENV, databaseUrlFor, provisionDatabaseFor } from './env.js';
+import { databaseUrlFor, provisionDatabaseFor, TEST_ENV } from './env.js';
 
 /**
  * Every test file gets its own database. Sharing one lets the truncate of a file

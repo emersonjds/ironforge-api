@@ -257,7 +257,10 @@ export function createSessionsRepository(db: Database) {
       limit: number,
       offset: number,
     ) {
-      const conditions = [eq(loadHistoryEntries.athleteId, athleteId), isNull(loadHistoryEntries.invalidatedAt)];
+      const conditions = [
+        eq(loadHistoryEntries.athleteId, athleteId),
+        isNull(loadHistoryEntries.invalidatedAt),
+      ];
 
       if (exerciseId) {
         conditions.push(eq(loadHistoryEntries.exerciseId, exerciseId));
@@ -278,7 +281,9 @@ export function createSessionsRepository(db: Database) {
       return exec
         .select({
           weekStart: weekStart.mapWith((value: string) => new Date(value)).as('week_start'),
-          totalVolume: sql<number>`sum(${loadHistoryEntries.weight} * ${loadHistoryEntries.reps})`.mapWith(Number),
+          totalVolume: sql<number>`sum(${loadHistoryEntries.weight} * ${loadHistoryEntries.reps})`.mapWith(
+            Number,
+          ),
           maxWeight: sql<number>`max(${loadHistoryEntries.weight})`.mapWith(Number),
         })
         .from(loadHistoryEntries)
@@ -289,7 +294,10 @@ export function createSessionsRepository(db: Database) {
     },
 
     findPersonalRecords(exec: Queryable, athleteId: string, exerciseId?: string) {
-      const conditions = [eq(loadHistoryEntries.athleteId, athleteId), isNull(loadHistoryEntries.invalidatedAt)];
+      const conditions = [
+        eq(loadHistoryEntries.athleteId, athleteId),
+        isNull(loadHistoryEntries.invalidatedAt),
+      ];
 
       if (exerciseId) {
         conditions.push(eq(loadHistoryEntries.exerciseId, exerciseId));
@@ -304,7 +312,11 @@ export function createSessionsRepository(db: Database) {
         })
         .from(loadHistoryEntries)
         .where(and(...conditions))
-        .orderBy(loadHistoryEntries.exerciseId, desc(loadHistoryEntries.weight), desc(loadHistoryEntries.reps));
+        .orderBy(
+          loadHistoryEntries.exerciseId,
+          desc(loadHistoryEntries.weight),
+          desc(loadHistoryEntries.reps),
+        );
     },
   };
 }

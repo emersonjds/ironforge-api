@@ -51,11 +51,7 @@ export const VIDEO_PERFORMER_PREFS = ['same', 'any'] as const;
 export const RELATION_STATUSES = ['pending', 'active', 'suspended', 'terminated'] as const;
 export const ASSIGNED_PLAN_STATUSES = ['active', 'paused', 'completed', 'archived'] as const;
 export const WEEK_VISIBILITIES = ['current_only', 'current_and_next', 'all'] as const;
-export const INVALIDATION_REASONS = [
-  'manual_override',
-  'weight_change_requested',
-  'coach_reset',
-] as const;
+export const INVALIDATION_REASONS = ['manual_override', 'weight_change_requested', 'coach_reset'] as const;
 export const PERFORMER_GENDERS = ['male', 'female', 'all'] as const;
 export const VIDEO_SOURCES = ['upload', 'youtube'] as const;
 export const VIDEO_STATUSES = ['pending', 'processing', 'ready', 'error'] as const;

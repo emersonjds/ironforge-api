@@ -290,9 +290,7 @@ describe('exercises', () => {
       url: '/exercises?primaryMuscle=quads',
       headers: bearer(coach.accessToken),
     });
-    expect(byMuscle.json().items.map((item: { name: string }) => item.name)).toEqual([
-      'Barbell Back Squat',
-    ]);
+    expect(byMuscle.json().items.map((item: { name: string }) => item.name)).toEqual(['Barbell Back Squat']);
 
     const byEquipment = await app.inject({
       method: 'GET',
@@ -308,9 +306,7 @@ describe('exercises', () => {
       url: '/exercises?movementPattern=squat',
       headers: bearer(coach.accessToken),
     });
-    expect(byPattern.json().items.map((item: { name: string }) => item.name)).toEqual([
-      'Barbell Back Squat',
-    ]);
+    expect(byPattern.json().items.map((item: { name: string }) => item.name)).toEqual(['Barbell Back Squat']);
 
     const byDifficulty = await app.inject({
       method: 'GET',
@@ -326,9 +322,7 @@ describe('exercises', () => {
       url: '/exercises?search=barbell back',
       headers: bearer(coach.accessToken),
     });
-    expect(bySearch.json().items.map((item: { name: string }) => item.name)).toEqual([
-      'Barbell Back Squat',
-    ]);
+    expect(bySearch.json().items.map((item: { name: string }) => item.name)).toEqual(['Barbell Back Squat']);
   });
 
   it('filters by base exercise, returning only its variations', async () => {

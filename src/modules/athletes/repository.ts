@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Database } from '../../shared/db/client.js';
 import {
@@ -131,7 +131,6 @@ export function createAthleteRepository() {
         .where(
           and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.athleteId, athleteId)),
         );
-
     },
 
     async countActiveRelations(tx: Db, coachId: string) {

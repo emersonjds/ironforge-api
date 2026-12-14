@@ -31,7 +31,9 @@ export const videosRoutes: FastifyPluginAsyncZod = async (app) => {
     repository: createVideosRepository(),
     storage: createStorage(app.env),
     athletes: createAthleteService({ db: app.db, repository: createAthleteRepository() }),
-    ...(app.env.NODE_ENV === 'test' ? { checkYoutube: async () => ({ embeddable: true as const, title: '' }) } : {}),
+    ...(app.env.NODE_ENV === 'test'
+      ? { checkYoutube: async () => ({ embeddable: true as const, title: '' }) }
+      : {}),
   });
 
   app.get(
@@ -178,8 +180,7 @@ export const videosRoutes: FastifyPluginAsyncZod = async (app) => {
         response: { 200: z.array(demoSchema), ...errorResponses(401, 404) },
       },
     },
-    async (request) =>
-      service.listDemos(request.user, request.params.id, request.query.performerGender),
+    async (request) => service.listDemos(request.user, request.params.id, request.query.performerGender),
   );
 
   app.post(
@@ -194,7 +195,10 @@ export const videosRoutes: FastifyPluginAsyncZod = async (app) => {
         security: [{ bearerAuth: [] }],
         params: exerciseIdParamsSchema,
         body: linkDemoBodySchema,
-        response: { 201: demoSchema.pick({ exerciseId: true, videoId: true, isPrimary: true, coachNote: true }), ...errorResponses(401, 403, 404, 422) },
+        response: {
+          201: demoSchema.pick({ exerciseId: true, videoId: true, isPrimary: true, coachNote: true }),
+          ...errorResponses(401, 403, 404, 422),
+        },
       },
     },
     async (request, reply) => {
@@ -215,16 +219,14 @@ export const videosRoutes: FastifyPluginAsyncZod = async (app) => {
         security: [{ bearerAuth: [] }],
         params: demoParamsSchema,
         body: updateDemoBodySchema,
-        response: { 200: demoSchema.pick({ exerciseId: true, videoId: true, isPrimary: true, coachNote: true }), ...errorResponses(401, 403, 404, 422) },
+        response: {
+          200: demoSchema.pick({ exerciseId: true, videoId: true, isPrimary: true, coachNote: true }),
+          ...errorResponses(401, 403, 404, 422),
+        },
       },
     },
     async (request) =>
-      service.updateDemo(
-        requireCoach(request),
-        request.params.id,
-        request.params.videoId,
-        request.body,
-      ),
+      service.updateDemo(requireCoach(request), request.params.id, request.params.videoId, request.body),
   );
 
   app.delete(

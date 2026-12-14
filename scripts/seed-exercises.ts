@@ -1,5 +1,5 @@
-import { GLOBAL_EXERCISES } from '../src/modules/exercises/seed.js';
 import { seedGlobalExercises } from '../src/modules/exercises/repository.js';
+import { GLOBAL_EXERCISES } from '../src/modules/exercises/seed.js';
 import { loadEnv } from '../src/shared/config/env.js';
 import { createDatabase } from '../src/shared/db/client.js';
 

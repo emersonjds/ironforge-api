@@ -56,7 +56,7 @@ npm run test
 |---|---|
 | `npm run dev` | Sobe a API com reload |
 | `npm run typecheck` | Checagem de tipos |
-| `npm run lint` | ESLint |
+| `npm run lint` | Biome (lint, format, imports) |
 | `npm run test` | Testes de integração contra Postgres real |
 | `npm run test:coverage` | Testes com relatório de cobertura |
 | `npm run db:generate` | Gera migration a partir do schema Drizzle |

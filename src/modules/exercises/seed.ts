@@ -407,7 +407,7 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     difficultyLevel: 'beginner',
   },
   {
-    name: "Caminhada do fazendeiro",
+    name: 'Caminhada do fazendeiro',
     instructions:
       'Segure um halter pesado em cada mão ao lado do corpo, ombros para trás e core contraído.\nCaminhe com passos curtos e controlados mantendo a postura ereta.\nErro comum: Não deixe os ombros caírem para frente nem incline o tronco para os lados.',
     primaryMuscle: 'forearms',

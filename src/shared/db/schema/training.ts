@@ -88,11 +88,7 @@ export const loadHistoryEntries = pgTable(
     invalidationReason: invalidationReasonEnum('invalidation_reason'),
   },
   (table) => [
-    index('load_history_athlete_exercise_idx').on(
-      table.athleteId,
-      table.exerciseId,
-      table.performedAt,
-    ),
+    index('load_history_athlete_exercise_idx').on(table.athleteId, table.exerciseId, table.performedAt),
     index('load_history_athlete_performed_idx').on(table.athleteId, table.performedAt),
   ],
 );

@@ -2,24 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { hashToken } from '../../shared/auth/tokens.js';
 import type { Database } from '../../shared/db/client.js';
 import { ConflictError, NotFoundError } from '../../shared/http/errors.js';
-import { withTenant, type Transaction } from '../../shared/tenancy/with-tenant.js';
+import { type Transaction, withTenant } from '../../shared/tenancy/with-tenant.js';
 import type { AthleteRepository } from './repository.js';
-import type {
-  AthleteListQuery,
-  CreateInviteBody,
-  UpdateAthleteBody,
-  UpdateAthleteMeBody,
-} from './schema.js';
+import type { AthleteListQuery, CreateInviteBody, UpdateAthleteBody, UpdateAthleteMeBody } from './schema.js';
 
 const INVITE_TTL_DAYS = 7;
 
 export interface InviteMailer {
-  sendInvite: (params: {
-    to: string;
-    coachName: string;
-    deepLink: string;
-    expiresAt: Date;
-  }) => Promise<void>;
+  sendInvite: (params: { to: string; coachName: string; deepLink: string; expiresAt: Date }) => Promise<void>;
 }
 
 export function createAthleteService(deps: {
@@ -30,12 +20,7 @@ export function createAthleteService(deps: {
 }) {
   const { db, repository, mailer, onMailError } = deps;
 
-  async function requireAthlete(
-    tx: Transaction,
-    coachId: string,
-    athleteId: string,
-    status?: 'active',
-  ) {
+  async function requireAthlete(tx: Transaction, coachId: string, athleteId: string, status?: 'active') {
     const athlete = await repository.findForCoach(tx, coachId, athleteId, status);
 
     if (!athlete) {

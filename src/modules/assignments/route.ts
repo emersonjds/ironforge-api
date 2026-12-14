@@ -7,10 +7,10 @@ import { createPlanTemplatesRepository } from '../plan-templates/repository.js';
 import { createPlanTemplateService } from '../plan-templates/service.js';
 import { createAssignmentsRepository } from './repository.js';
 import {
-  assignPlanBodySchema,
   assignedPlanSchema,
   assignmentIdParamsSchema,
   assignmentListResponseSchema,
+  assignPlanBodySchema,
   bulkAssignPlanBodySchema,
   bulkAssignResponseSchema,
   listAssignmentsQuerySchema,
@@ -39,7 +39,8 @@ export const assignmentsRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['assignments'],
         operationId: 'assignPlanTemplate',
         summary: 'Assign a plan template to a single athlete',
-        description: 'Copies the template days into a frozen snapshot; later edits to the template do not affect this assignment.',
+        description:
+          'Copies the template days into a frozen snapshot; later edits to the template do not affect this assignment.',
         security: [{ bearerAuth: [] }],
         params: planTemplateIdParamsSchema,
         body: assignPlanBodySchema,
@@ -62,7 +63,8 @@ export const assignmentsRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['assignments'],
         operationId: 'bulkAssignPlanTemplate',
         summary: 'Assign a plan template to many athletes in one transaction',
-        description: 'All-or-nothing: if any athlete is invalid, or the batch exceeds the size limit, no assignment is created.',
+        description:
+          'All-or-nothing: if any athlete is invalid, or the batch exceeds the size limit, no assignment is created.',
         security: [{ bearerAuth: [] }],
         params: planTemplateIdParamsSchema,
         body: bulkAssignPlanBodySchema,

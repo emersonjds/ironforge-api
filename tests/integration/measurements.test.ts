@@ -359,11 +359,7 @@ describe('measurements', () => {
     expect(asCoach.json()).toHaveLength(3);
     // The angle column is a Postgres enum, so it sorts in declaration order —
     // front, back, side — which is also the order a coach reads them in.
-    expect(asCoach.json().map((photo: { angle: string }) => photo.angle)).toEqual([
-      'front',
-      'back',
-      'side',
-    ]);
+    expect(asCoach.json().map((photo: { angle: string }) => photo.angle)).toEqual(['front', 'back', 'side']);
     expect(asCoach.json()[0]).not.toHaveProperty('storageKey');
 
     const asOwner = await app.inject({

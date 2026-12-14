@@ -1,7 +1,8 @@
-import { Writable } from 'node:stream';
 import { createHmac } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { Writable } from 'node:stream';
 import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { loadEnv } from '../../src/shared/config/env.js';
 import {
   athleteInvites,
   athleteProfiles,
@@ -9,10 +10,9 @@ import {
   refreshTokens,
   users,
 } from '../../src/shared/db/schema/index.js';
-import { loadEnv } from '../../src/shared/config/env.js';
 import { buildApp } from '../../src/shared/http/app.js';
 import { bearer, createTestApp, registerCoach } from '../helpers/app.js';
-import { TEST_ENV, databaseUrlFor } from '../helpers/env.js';
+import { databaseUrlFor, TEST_ENV } from '../helpers/env.js';
 
 const { app, db } = await createTestApp();
 
@@ -224,7 +224,10 @@ describe('access token verification', () => {
   async function claimsOfFreshCoach() {
     const coach = await registerCoach(app);
     const [, encodedClaims = ''] = coach.accessToken.split('.');
-    const { sub, email, coachId } = JSON.parse(Buffer.from(encodedClaims, 'base64url').toString()) as Record<string, string>;
+    const { sub, email, coachId } = JSON.parse(Buffer.from(encodedClaims, 'base64url').toString()) as Record<
+      string,
+      string
+    >;
     const inOneMinute = Math.floor(Date.now() / 1000) + 60;
 
     return {

@@ -1,15 +1,15 @@
 import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createTestApp } from '../helpers/app.js';
-import { withTenant, type Transaction } from '../../src/shared/tenancy/with-tenant.js';
-import { ConflictError, NotFoundError } from '../../src/shared/http/errors.js';
-import type { Storage } from '../../src/shared/storage/s3.js';
 import { createAthleteRepository } from '../../src/modules/athletes/repository.js';
 import { createExercisesRepository } from '../../src/modules/exercises/repository.js';
 import { createExercisesService } from '../../src/modules/exercises/service.js';
 import { createVideosRepository, type VideosRepository } from '../../src/modules/videos/repository.js';
 import { createVideosService } from '../../src/modules/videos/service.js';
 import { exerciseDemos, exercises, videos } from '../../src/shared/db/schema/index.js';
+import { ConflictError, NotFoundError } from '../../src/shared/http/errors.js';
+import type { Storage } from '../../src/shared/storage/s3.js';
+import { type Transaction, withTenant } from '../../src/shared/tenancy/with-tenant.js';
+import { createTestApp } from '../helpers/app.js';
 
 const { app, db } = await createTestApp();
 
@@ -279,7 +279,10 @@ describe('row level security', () => {
         exerciseVisible: async () => true,
         findVisible: async () => videoA(),
         linkDemo: async (tx, values) => {
-          const [row] = await tx.insert(exerciseDemos).values({ ...values, coachId: COACH_A }).returning();
+          const [row] = await tx
+            .insert(exerciseDemos)
+            .values({ ...values, coachId: COACH_A })
+            .returning();
           return row!;
         },
       });
@@ -320,9 +323,7 @@ describe('row level security', () => {
     it('answers 404 when the repository update finds no live row', async () => {
       const service = buildService({ update: async () => undefined });
 
-      await expect(service.update(COACH_A, VIDEO_A, { title: 'Late' })).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+      await expect(service.update(COACH_A, VIDEO_A, { title: 'Late' })).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('does not update a soft-deleted video at the repository', async () => {

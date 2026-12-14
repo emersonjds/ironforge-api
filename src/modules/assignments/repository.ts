@@ -112,11 +112,7 @@ export function createAssignmentsRepository() {
         .select()
         .from(assignedPlans)
         .where(
-          and(
-            eq(assignedPlans.id, id),
-            eq(assignedPlans.coachId, coachId),
-            isNull(assignedPlans.deletedAt),
-          ),
+          and(eq(assignedPlans.id, id), eq(assignedPlans.coachId, coachId), isNull(assignedPlans.deletedAt)),
         )
         .limit(1);
 
@@ -150,10 +146,7 @@ export function createAssignmentsRepository() {
     },
 
     async softDelete(tx: Transaction, id: string) {
-      await tx
-        .update(assignedPlans)
-        .set({ deletedAt: new Date() })
-        .where(eq(assignedPlans.id, id));
+      await tx.update(assignedPlans).set({ deletedAt: new Date() }).where(eq(assignedPlans.id, id));
     },
   };
 }

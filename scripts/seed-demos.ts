@@ -1,9 +1,9 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import type { Database } from '../src/shared/db/client.js';
+import { PLATFORM_DEMOS } from '../src/modules/videos/seed.js';
 import { loadEnv } from '../src/shared/config/env.js';
+import type { Database } from '../src/shared/db/client.js';
 import { createDatabase } from '../src/shared/db/client.js';
 import { exerciseDemos, exercises, videos } from '../src/shared/db/schema/index.js';
-import { PLATFORM_DEMOS } from '../src/modules/videos/seed.js';
 import { youtubeUrls } from '../src/shared/storage/youtube.js';
 
 export async function linkPlatformDemos(db: Database) {
