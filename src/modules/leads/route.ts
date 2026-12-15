@@ -10,7 +10,10 @@ export const leadsRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/leads',
     {
-      config: app.env.NODE_ENV === 'test' ? undefined : { rateLimit: { max: 5, timeWindow: '15 minutes' } },
+      config:
+        app.env.NODE_ENV === 'test'
+          ? undefined
+          : { rateLimit: { max: 5, timeWindow: '15 minutes', hook: 'onRequest' } },
       schema: {
         tags: ['leads'],
         operationId: 'createLead',
