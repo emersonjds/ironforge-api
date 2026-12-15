@@ -37,7 +37,7 @@ Sem essas variáveis, upload de vídeo próprio fica indisponível (rota respond
 
 `db:migrate` usa `tsx`, que não existe na imagem de produção — a imagem já vem com as migrations compiladas em `dist/shared/db/migrate.js`.
 
-**Rode as migrations como um passo separado, antes do deploy assumir tráfego**, configurando o comando de release/pre-deploy da plataforma (Railway: comando de deploy customizado antes de promover; Render: "Pre-Deploy Command"; Fly: `release_command` no `fly.toml`):
+**Rode as migrations como um passo separado, antes do deploy assumir tráfego**, configurando o comando de release/pre-deploy da plataforma (Railway: `preDeploy` em `.railway/railway.ts`, aplicado com `railway config plan` e `railway config apply`, porque o `railway.json` deixou de ser lido em 2026-12-01; Render: "Pre-Deploy Command"; Fly: `release_command` no `fly.toml`):
 
 ```
 node dist/shared/db/migrate.js
