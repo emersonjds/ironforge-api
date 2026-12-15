@@ -1,6 +1,10 @@
+import { Writable } from 'node:stream';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { loadEnv } from '../../src/shared/config/env.js';
+import { buildApp } from '../../src/shared/http/app.js';
 import { createTestApp } from '../helpers/app.js';
+import { databaseUrlFor, TEST_ENV } from '../helpers/env.js';
 
 const { app, db } = await createTestApp();
 
@@ -25,6 +29,14 @@ const storedLeads = () =>
     source: string;
     consent_version: string;
   }>(sql`select name, email, whatsapp, student_range, source, consent_version from leads`);
+
+const rlsDenial = { cause: { message: expect.stringMatching(/permission denied|row-level security/) } };
+
+const asRestrictedRole = (statement: ReturnType<typeof sql>) =>
+  db.transaction(async (tx) => {
+    await tx.execute(sql`set local role ironforge_app`);
+    await tx.execute(statement);
+  });
 
 describe('POST /leads', () => {
   it('accepts a lead and stores it normalized with the consent version', async () => {
@@ -57,6 +69,9 @@ describe('POST /leads', () => {
     const response = await postLead({ ...validLead, ...override });
 
     expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({
+      error: { code: 'VALIDATION_ERROR', message: 'Request payload is invalid.' },
+    });
     expect(await storedLeads()).toHaveLength(0);
   });
 
@@ -75,11 +90,45 @@ describe('POST /leads', () => {
     expect(await storedLeads()).toHaveLength(1);
   });
 
-  it.each(['123', '12345678901234', 'abc'])('rejects the whatsapp %s', async (whatsapp) => {
-    const response = await postLead({ ...validLead, whatsapp });
+  it('stores a new row once the previous lead of the same email is older than 24 hours', async () => {
+    await postLead(validLead);
+    await db.execute(sql`update leads set created_at = now() - interval '25 hours'`);
 
-    expect(response.statusCode).toBe(422);
+    await postLead(validLead);
+
+    expect(await storedLeads()).toHaveLength(2);
   });
+
+  it('keeps one row when the same email arrives twice at the same time', async () => {
+    await Promise.all([postLead(validLead), postLead(validLead)]);
+
+    expect(await storedLeads()).toHaveLength(1);
+  });
+
+  it('stores the name in NFC form', async () => {
+    await postLead({ ...validLead, name: 'Jose\u0301 Silva' });
+
+    const [stored] = await storedLeads();
+    expect(stored?.name).toBe('Jos\u00e9 Silva');
+  });
+
+  it.each(['Ana\u0000Personal', 'Ana\u200bPersonal', 'Ana\u202ePersonal', ' A '])(
+    'rejects the name %j',
+    async (name) => {
+      const response = await postLead({ ...validLead, name });
+
+      expect(response.statusCode).toBe(422);
+    },
+  );
+
+  it.each(['123', '12345678901234', 'abc', '+55 11 98765-4321 ramal', '55.11.98765.4321'])(
+    'rejects the whatsapp %s',
+    async (whatsapp) => {
+      const response = await postLead({ ...validLead, whatsapp });
+
+      expect(response.statusCode).toBe(422);
+    },
+  );
 
   it('rejects an unknown field', async () => {
     const response = await postLead({ ...validLead, ip: '10.0.0.1' });
@@ -90,15 +139,61 @@ describe('POST /leads', () => {
   it('lets the restricted role insert but never update or delete a lead', async () => {
     await postLead(validLead);
 
-    const asRestrictedRole = (statement: ReturnType<typeof sql>) =>
-      db.transaction(async (tx) => {
-        await tx.execute(sql`set local role ironforge_app`);
-        await tx.execute(statement);
+    await expect(asRestrictedRole(sql`update leads set name = 'changed'`)).rejects.toMatchObject(rlsDenial);
+    await expect(asRestrictedRole(sql`delete from leads`)).rejects.toMatchObject(rlsDenial);
+    expect(await storedLeads()).toHaveLength(1);
+  });
+
+  it('never lets the restricted role read a lead', async () => {
+    await postLead(validLead);
+
+    await expect(asRestrictedRole(sql`select id from leads`)).rejects.toMatchObject(rlsDenial);
+  });
+
+  it('logs the received lead without email, name or whatsapp', async () => {
+    const lines: string[] = [];
+    const logStream = new Writable({
+      write: (chunk: Buffer, _encoding, done) => {
+        lines.push(chunk.toString());
+        done();
+      },
+    });
+    const loggedApp = await buildApp({
+      env: loadEnv({ ...TEST_ENV, LOG_LEVEL: 'info', DATABASE_URL: databaseUrlFor('leads') }),
+      db,
+      logStream,
+    });
+
+    await loggedApp.inject({ method: 'POST', url: '/leads', payload: validLead });
+    await loggedApp.close();
+
+    const received = lines.find((line) => line.includes('lead received'));
+    expect(received).toBeDefined();
+    const logs = lines.join('\n').toLowerCase();
+    expect(logs).not.toContain('ana.personal@example.com');
+    expect(logs).not.toContain('ana personal');
+    expect(logs).not.toContain('98765');
+  });
+});
+
+describe('POST /leads rate limit', () => {
+  it('limits one remote address to 5 posts, counting invalid bodies and ignoring a spoofed X-Forwarded-For', async () => {
+    const { app: productionApp } = await createTestApp({ NODE_ENV: 'production', CORS_ORIGINS: LP_ORIGIN });
+    const postFrom = (attempt: number, payload: Record<string, unknown>) =>
+      productionApp.inject({
+        method: 'POST',
+        url: '/leads',
+        payload,
+        remoteAddress: '203.0.113.7',
+        headers: { 'x-forwarded-for': `198.51.100.${attempt}` },
       });
 
-    await expect(asRestrictedRole(sql`update leads set name = 'changed'`)).rejects.toThrow();
-    await expect(asRestrictedRole(sql`delete from leads`)).rejects.toThrow();
-    expect(await storedLeads()).toHaveLength(1);
+    const statuses: number[] = [];
+    for (const attempt of [1, 2, 3]) statuses.push((await postFrom(attempt, {})).statusCode);
+    for (const attempt of [4, 5]) statuses.push((await postFrom(attempt, validLead)).statusCode);
+    statuses.push((await postFrom(6, validLead)).statusCode);
+
+    expect(statuses).toEqual([422, 422, 422, 202, 202, 429]);
   });
 });
 
