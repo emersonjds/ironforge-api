@@ -1,11 +1,18 @@
 import { z } from 'zod';
 
 export const createLeadBodySchema = z.strictObject({
-  name: z.string().trim().min(2).max(120),
+  name: z
+    .string()
+    .normalize('NFC')
+    .refine((raw) => !/[\p{Cc}\p{Cf}]/u.test(raw))
+    .trim()
+    .min(2)
+    .max(120),
   email: z.email().max(254).toLowerCase(),
   whatsapp: z
     .string()
     .max(30)
+    .regex(/^[\d\s()+-]+$/)
     .transform((raw) => raw.replace(/\D/g, ''))
     .pipe(z.string().regex(/^\d{10,13}$/))
     .optional(),

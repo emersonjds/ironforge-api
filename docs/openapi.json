@@ -23847,7 +23847,8 @@
                   },
                   "whatsapp": {
                     "type": "string",
-                    "maxLength": 30
+                    "maxLength": 30,
+                    "pattern": "^[\\d\\s()+-]+$"
                   },
                   "studentRange": {
                     "type": "string",
