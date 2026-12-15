@@ -5,6 +5,7 @@ import { authRoutes } from './auth/route.js';
 import { coachesRoutes } from './coaches/route.js';
 import { dietsRoutes } from './diets/route.js';
 import { exercisesRoutes } from './exercises/route.js';
+import { leadsRoutes } from './leads/route.js';
 import { measurementsRoutes } from './measurements/route.js';
 import { notificationsRoutes } from './notifications/route.js';
 import { planTemplatesRoutes } from './plan-templates/route.js';
@@ -23,4 +24,5 @@ export async function registerModules(app: FastifyInstance) {
   await app.register(measurementsRoutes);
   await app.register(dietsRoutes);
   await app.register(notificationsRoutes);
+  await app.register(leadsRoutes);
 }

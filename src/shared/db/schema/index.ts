@@ -2,6 +2,7 @@ export * from './diets.js';
 export * from './enums.js';
 export * from './exercises.js';
 export * from './identity.js';
+export * from './leads.js';
 export * from './measurements.js';
 export * from './notifications.js';
 export * from './plans.js';

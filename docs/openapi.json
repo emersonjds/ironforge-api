@@ -23818,6 +23818,186 @@
           }
         }
       }
+    },
+    "/leads": {
+      "post": {
+        "operationId": "createLead",
+        "summary": "Receive a landing page lead with LGPD consent",
+        "tags": [
+          "leads"
+        ],
+        "description": "Public. Every valid body answers 202 received, including a filled honeypot and a repeat of the same email within 24 hours, which store nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "whatsapp": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "pattern": "^[\\d\\s()+-]+$"
+                  },
+                  "studentRange": {
+                    "type": "string",
+                    "enum": [
+                      "1-15",
+                      "16-40",
+                      "41-100",
+                      "101-250",
+                      "250+"
+                    ]
+                  },
+                  "consent": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "website": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "source": {
+                    "default": "lp",
+                    "type": "string",
+                    "enum": [
+                      "lp"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "email",
+                  "studentRange",
+                  "consent"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "received"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Payload failed schema validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "default": {},
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Payload failed schema validation."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests; slow down and retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "default": {},
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Too many requests; slow down and retry later."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "servers": [
@@ -23857,6 +24037,10 @@
     {
       "name": "videos",
       "description": "Exercise demo videos and uploads. Coach panel only."
+    },
+    {
+      "name": "leads",
+      "description": "Landing page lead capture with LGPD consent. Public, no auth."
     },
     {
       "name": "diets",

@@ -173,6 +173,7 @@ export async function buildApp({ env, db, logStream }: AppDeps) {
             "Training sessions, logged sets, and load history. Primarily the athlete app; coaches read their athletes' data.",
         },
         { name: 'videos', description: 'Exercise demo videos and uploads. Coach panel only.' },
+        { name: 'leads', description: 'Landing page lead capture with LGPD consent. Public, no auth.' },
         {
           name: 'diets',
           description:
