@@ -1,4 +1,5 @@
-import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const leads = pgTable(
   'leads',
@@ -7,12 +8,22 @@ export const leads = pgTable(
     name: text('name').notNull(),
     email: text('email').notNull(),
     whatsapp: text('whatsapp'),
-    studentRange: text('student_range').notNull(),
+    audience: text('audience', { enum: ['coach', 'athlete'] })
+      .notNull()
+      .default('coach'),
+    studentRange: text('student_range'),
     source: text('source').notNull(),
     consentVersion: text('consent_version').notNull(),
     consentedAt: timestamp('consented_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
-  (table) => [index('leads_email_created_idx').on(table.email, table.createdAt)],
+  (table) => [
+    index('leads_email_created_idx').on(table.email, table.createdAt),
+    check('leads_audience_check', sql`${table.audience} in ('coach', 'athlete')`),
+    check(
+      'leads_coach_student_range_check',
+      sql`${table.audience} <> 'coach' or ${table.studentRange} is not null`,
+    ),
+  ],
 );
