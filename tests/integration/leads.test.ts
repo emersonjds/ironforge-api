@@ -99,6 +99,21 @@ describe('POST /leads', () => {
     ).rejects.toMatchObject({ cause: { message: expect.stringMatching(/check constraint/) } });
   });
 
+  it.each([
+    [
+      'an athlete row with student_range',
+      sql`insert into leads (name, email, audience, student_range, source, consent_version, consented_at) values ('A B', 'a@b.co', 'athlete', '1-15', 'lp', 'v', now())`,
+    ],
+    [
+      'an unknown audience',
+      sql`insert into leads (name, email, audience, source, consent_version, consented_at) values ('A B', 'a@b.co', 'gym', 'lp', 'v', now())`,
+    ],
+  ])('refuses %s at the database', async (_case, statement) => {
+    await expect(db.execute(statement)).rejects.toMatchObject({
+      cause: { message: expect.stringMatching(/check constraint/) },
+    });
+  });
+
   it('never echoes the email back', async () => {
     const response = await postLead(validLead);
 
