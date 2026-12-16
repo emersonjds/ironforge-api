@@ -23850,7 +23850,16 @@
                     "maxLength": 30,
                     "pattern": "^[\\d\\s()+-]+$"
                   },
+                  "audience": {
+                    "default": "coach",
+                    "type": "string",
+                    "enum": [
+                      "coach",
+                      "athlete"
+                    ]
+                  },
                   "studentRange": {
+                    "description": "Required when audience is coach, absent when audience is athlete.",
                     "type": "string",
                     "enum": [
                       "1-15",
@@ -23881,7 +23890,6 @@
                 "required": [
                   "name",
                   "email",
-                  "studentRange",
                   "consent"
                 ],
                 "additionalProperties": false
