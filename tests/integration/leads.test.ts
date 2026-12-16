@@ -25,10 +25,11 @@ const storedLeads = () =>
     name: string;
     email: string;
     whatsapp: string | null;
-    student_range: string;
+    audience: string;
+    student_range: string | null;
     source: string;
     consent_version: string;
-  }>(sql`select name, email, whatsapp, student_range, source, consent_version from leads`);
+  }>(sql`select name, email, whatsapp, audience, student_range, source, consent_version from leads`);
 
 const rlsDenial = { cause: { message: expect.stringMatching(/permission denied|row-level security/) } };
 
@@ -49,11 +50,53 @@ describe('POST /leads', () => {
         name: 'Ana Personal',
         email: 'ana.personal@example.com',
         whatsapp: '5511987654321',
+        audience: 'coach',
         student_range: '16-40',
         source: 'lp',
         consent_version: 'lp-2026-12-14',
       },
     ]);
+  });
+
+  it('accepts an athlete lead without studentRange and stores it as athlete', async () => {
+    const { studentRange: _studentRange, ...athleteLead } = validLead;
+
+    const response = await postLead({ ...athleteLead, audience: 'athlete' });
+
+    expect(response.statusCode).toBe(202);
+    const [stored] = await storedLeads();
+    expect(stored).toMatchObject({ audience: 'athlete', student_range: null });
+  });
+
+  it('stores a coach lead that names its audience', async () => {
+    const response = await postLead({ ...validLead, audience: 'coach' });
+
+    expect(response.statusCode).toBe(202);
+    const [stored] = await storedLeads();
+    expect(stored).toMatchObject({ audience: 'coach', student_range: '16-40' });
+  });
+
+  it.each([
+    ['an athlete lead with studentRange', { audience: 'athlete' }],
+    ['a coach lead without studentRange', { audience: 'coach', studentRange: undefined }],
+    ['a lead without audience nor studentRange', { studentRange: undefined }],
+    ['an unknown audience', { audience: 'gym' }],
+  ])('rejects %s with the validation error shape', async (_label, override) => {
+    const response = await postLead({ ...validLead, ...override });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({
+      error: { code: 'VALIDATION_ERROR', message: 'Request payload is invalid.' },
+    });
+    expect(await storedLeads()).toHaveLength(0);
+  });
+
+  it('refuses a coach row without student_range at the database', async () => {
+    await expect(
+      db.execute(
+        sql`insert into leads (name, email, audience, source, consent_version, consented_at) values ('A B', 'a@b.co', 'coach', 'lp', 'v', now())`,
+      ),
+    ).rejects.toMatchObject({ cause: { message: expect.stringMatching(/check constraint/) } });
   });
 
   it('never echoes the email back', async () => {
