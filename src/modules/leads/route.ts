@@ -26,7 +26,10 @@ export const leadsRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request, reply) => {
       const leadId = await service.receive(request.body);
-      if (leadId) request.log.info({ leadId, studentRange: request.body.studentRange }, 'lead received');
+      if (leadId) {
+        const { audience, studentRange } = request.body;
+        request.log.info({ leadId, audience, studentRange }, 'lead received');
+      }
 
       return reply.status(202).send({ status: 'received' });
     },
