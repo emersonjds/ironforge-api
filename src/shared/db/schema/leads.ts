@@ -23,7 +23,7 @@ export const leads = pgTable(
     check('leads_audience_check', sql`${table.audience} in ('coach', 'athlete')`),
     check(
       'leads_coach_student_range_check',
-      sql`${table.audience} <> 'coach' or ${table.studentRange} is not null`,
+      sql`(${table.audience} = 'coach') = (${table.studentRange} is not null)`,
     ),
   ],
 );

@@ -1437,7 +1437,7 @@
         },
         "leads_coach_student_range_check": {
           "name": "leads_coach_student_range_check",
-          "value": "\"leads\".\"audience\" <> 'coach' or \"leads\".\"student_range\" is not null"
+          "value": "(\"leads\".\"audience\" = 'coach') = (\"leads\".\"student_range\" is not null)"
         }
       },
       "isRLSEnabled": false
