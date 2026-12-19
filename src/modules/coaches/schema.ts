@@ -208,3 +208,33 @@ export const coachDashboardSchema = z.object({
 });
 
 export type CoachDashboard = z.infer<typeof coachDashboardSchema>;
+
+export const retentionQuerySchema = dashboardQuerySchema.extend({
+  inactiveDays: z.coerce.number().int().min(3).max(30).default(7),
+});
+
+const retentionReasonSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('inactive'), days: count.nullable() }),
+  z.object({
+    type: z.literal('load_stalled'),
+    exerciseId: z.uuid(),
+    exerciseName: z.string(),
+    topWeight: z.number(),
+  }),
+  z.object({ type: z.literal('plan_ending'), endDate: z.iso.date() }),
+]);
+
+export const coachRetentionSchema = z.object({
+  inactiveDays: count,
+  items: z.array(
+    z.object({
+      athleteId: z.uuid(),
+      athleteName: z.string(),
+      lastSessionAt: z.date().nullable(),
+      reasons: z.array(retentionReasonSchema),
+    }),
+  ),
+});
+
+export type RetentionReason = z.infer<typeof retentionReasonSchema>;
+export type CoachRetention = z.infer<typeof coachRetentionSchema>;

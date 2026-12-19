@@ -2,7 +2,13 @@ import type { Database } from '../../shared/db/client.js';
 import { ConflictError, NotFoundError } from '../../shared/http/errors.js';
 import { type Transaction, withTenant } from '../../shared/tenancy/with-tenant.js';
 import type { CoachRepository } from './repository.js';
-import type { CoachDashboard, UpdateCoachBody } from './schema.js';
+import type { CoachDashboard, CoachRetention, RetentionReason, UpdateCoachBody } from './schema.js';
+
+const RETENTION_LIMIT = 50;
+const STALLED_LOADS_PER_ATHLETE = 2;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type RetentionItem = CoachRetention['items'][number];
 
 export function createCoachService(deps: { db: Database; repository: CoachRepository }) {
   const { db, repository } = deps;
@@ -55,6 +61,52 @@ export function createCoachService(deps: { db: Database; repository: CoachReposi
           plansEnding,
           attention: { painFlags: [], inactiveAthletes },
         };
+      });
+    },
+
+    getRetention(coachId: string, inactiveDays: number, timeZone: string): Promise<CoachRetention> {
+      const now = new Date();
+
+      return withTenant(db, coachId, async (tx) => {
+        const inactive = await repository.inactiveAthletes(tx, coachId, now, inactiveDays, RETENTION_LIMIT);
+        const stalledLoads = await repository.stalledLoads(tx, coachId, now);
+        const plansEnding = await repository.plansEnding(tx, coachId, now, timeZone, RETENTION_LIMIT);
+        const lastSessions = await repository.lastSessionByAthlete(tx, coachId);
+        const lastSessionAt = new Map(lastSessions.map((row) => [row.athleteId, row.lastSessionAt]));
+        const items = new Map<string, RetentionItem>();
+
+        const addReason = (athleteId: string, athleteName: string, reason: RetentionReason) => {
+          const item = items.get(athleteId) ?? {
+            athleteId,
+            athleteName,
+            lastSessionAt: lastSessionAt.get(athleteId) ?? null,
+            reasons: [],
+          };
+          item.reasons.push(reason);
+          items.set(athleteId, item);
+        };
+
+        for (const athlete of inactive) {
+          const days = athlete.lastSessionAt
+            ? Math.floor((now.getTime() - athlete.lastSessionAt.getTime()) / DAY_MS)
+            : null;
+          addReason(athlete.athleteId, athlete.athleteName, { type: 'inactive', days });
+        }
+
+        for (const load of stalledLoads) {
+          const flagged = items
+            .get(load.athleteId)
+            ?.reasons.filter((reason) => reason.type === 'load_stalled');
+          if (flagged && flagged.length >= STALLED_LOADS_PER_ATHLETE) continue;
+          const { athleteId, athleteName, exerciseId, exerciseName, topWeight } = load;
+          addReason(athleteId, athleteName, { type: 'load_stalled', exerciseId, exerciseName, topWeight });
+        }
+
+        for (const plan of plansEnding) {
+          addReason(plan.athleteId, plan.athleteName, { type: 'plan_ending', endDate: plan.endDate });
+        }
+
+        return { inactiveDays, items: [...items.values()].slice(0, RETENTION_LIMIT) };
       });
     },
 
