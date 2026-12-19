@@ -483,4 +483,101 @@ describe('exercises', () => {
     });
     expect(secondPage.json().items).toHaveLength(2);
   });
+
+  describe('variation count and base name', () => {
+    type ListItem = { name: string; variationCount: number; baseName: string | null };
+
+    const listItemsFor = async (accessToken: string, query = '') => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/exercises${query}`,
+        headers: bearer(accessToken),
+      });
+      expect(response.statusCode).toBe(200);
+
+      return response.json().items as ListItem[];
+    };
+
+    const itemNamed = (items: ListItem[], name: string) => items.find((item) => item.name === name);
+
+    it('counts global variations on the base and names the base on each variation', async () => {
+      const coach = await registerCoach(app);
+      const base = await seedGlobalExercise({ name: 'Base Squat', primaryMuscle: 'quads' });
+      await seedGlobalExercise({ name: 'Smith Squat', primaryMuscle: 'quads', baseExerciseId: base.id });
+      await seedGlobalExercise({ name: 'Box Squat', primaryMuscle: 'quads', baseExerciseId: base.id });
+      await seedGlobalExercise({ name: 'Lonely Press' });
+
+      const items = await listItemsFor(coach.accessToken);
+
+      expect(itemNamed(items, 'Base Squat')).toMatchObject({ variationCount: 2, baseName: null });
+      expect(itemNamed(items, 'Smith Squat')).toMatchObject({ variationCount: 0, baseName: 'Base Squat' });
+      expect(itemNamed(items, 'Lonely Press')).toMatchObject({ variationCount: 0, baseName: null });
+    });
+
+    it('counts a coach private variation only for that coach, never for another coach or an athlete', async () => {
+      const base = await seedGlobalExercise({ name: 'Base Curl', primaryMuscle: 'biceps' });
+      const coach = await registerCoach(app);
+      const otherCoach = await registerCoach(app, { email: 'other@ironforge.test', slug: 'other-coach' });
+      const athlete = await registerAthlete(app);
+
+      const privateVariation = await app.inject({
+        method: 'POST',
+        url: '/exercises',
+        headers: bearer(coach.accessToken),
+        payload: createBody({ name: 'My Curl Variation', baseExerciseId: base.id }),
+      });
+      expect(privateVariation.statusCode).toBe(201);
+
+      const ownItems = await listItemsFor(coach.accessToken);
+      expect(itemNamed(ownItems, 'Base Curl')?.variationCount).toBe(1);
+      expect(itemNamed(ownItems, 'My Curl Variation')?.baseName).toBe('Base Curl');
+
+      expect(itemNamed(await listItemsFor(otherCoach.accessToken), 'Base Curl')?.variationCount).toBe(0);
+      expect(itemNamed(await listItemsFor(athlete.accessToken), 'Base Curl')?.variationCount).toBe(0);
+    });
+
+    it('ignores a soft-deleted variation in the count', async () => {
+      const base = await seedGlobalExercise({ name: 'Base Row', primaryMuscle: 'back_lats' });
+      await seedGlobalExercise({ name: 'Live Row', primaryMuscle: 'back_lats', baseExerciseId: base.id });
+      await seedGlobalExercise({
+        name: 'Deleted Row',
+        primaryMuscle: 'back_lats',
+        baseExerciseId: base.id,
+        deletedAt: new Date(),
+      });
+      const coach = await registerCoach(app);
+
+      expect(itemNamed(await listItemsFor(coach.accessToken), 'Base Row')?.variationCount).toBe(1);
+    });
+
+    it('keeps filters and pagination returning the same items', async () => {
+      const base = await seedGlobalExercise({ name: 'A Base Lunge', primaryMuscle: 'glutes' });
+      await seedGlobalExercise({
+        name: 'B Lunge Variation',
+        primaryMuscle: 'glutes',
+        baseExerciseId: base.id,
+      });
+      await seedGlobalExercise({
+        name: 'C Lunge Variation',
+        primaryMuscle: 'glutes',
+        baseExerciseId: base.id,
+      });
+      await seedGlobalExercise({ name: 'Other Muscle', primaryMuscle: 'chest' });
+      const coach = await registerCoach(app);
+
+      const page = await app.inject({
+        method: 'GET',
+        url: '/exercises?primaryMuscle=glutes&limit=2&offset=1',
+        headers: bearer(coach.accessToken),
+      });
+
+      expect(page.json()).toMatchObject({
+        items: [
+          { name: 'B Lunge Variation', baseName: 'A Base Lunge', variationCount: 0 },
+          { name: 'C Lunge Variation', baseName: 'A Base Lunge', variationCount: 0 },
+        ],
+        total: 3,
+      });
+    });
+  });
 });

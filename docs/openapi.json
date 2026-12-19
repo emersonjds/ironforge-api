@@ -5146,6 +5146,21 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "variationCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "baseName": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -5166,7 +5181,9 @@
                           "instructions",
                           "ownerCoachId",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "variationCount",
+                          "baseName"
                         ],
                         "additionalProperties": false
                       }
