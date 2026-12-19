@@ -13,14 +13,14 @@ const { app, db } = await createTestApp();
 // 2026-06-09 23:45 in America/Sao_Paulo, 2026-06-10 in UTC.
 const NOW = new Date('2026-06-10T02:45:00Z');
 
-async function seedAthlete(coachId: string, name: string) {
+async function seedAthlete(coachId: string, name: string, phone: string | null = null) {
   const athlete = await registerAthlete(app, {
     email: `${name.toLowerCase()}@ironforge.test`,
     displayName: name,
   });
   await db
     .insert(coachAthleteRelations)
-    .values({ coachId, athleteId: athlete.user.athleteId, status: 'active' });
+    .values({ coachId, athleteId: athlete.user.athleteId, status: 'active', phone });
 
   return athlete.user.athleteId;
 }
@@ -94,6 +94,7 @@ describe('coach retention radar', () => {
         {
           athleteId: bruno,
           athleteName: 'Bruno',
+          phone: null,
           lastSessionAt: null,
           reasons: [{ type: 'inactive', days: null }],
         },
@@ -108,12 +109,14 @@ describe('coach retention radar', () => {
         {
           athleteId: bruno,
           athleteName: 'Bruno',
+          phone: null,
           lastSessionAt: null,
           reasons: [{ type: 'inactive', days: null }],
         },
         {
           athleteId: ana,
           athleteName: 'Ana',
+          phone: null,
           lastSessionAt: '2026-06-05T02:45:00.000Z',
           reasons: [{ type: 'inactive', days: 5 }],
         },
@@ -158,6 +161,7 @@ describe('coach retention radar', () => {
       {
         athleteId: ana,
         athleteName: 'Ana',
+        phone: null,
         lastSessionAt: '2026-06-08T12:00:00.000Z',
         reasons: [
           { type: 'load_stalled', exerciseId: bench, exerciseName: 'Bench Press', topWeight: 100 },
@@ -185,6 +189,7 @@ describe('coach retention radar', () => {
       {
         athleteId: bruno,
         athleteName: 'Bruno',
+        phone: null,
         lastSessionAt: null,
         reasons: [
           { type: 'inactive', days: null },
@@ -194,8 +199,27 @@ describe('coach retention radar', () => {
       {
         athleteId: carla,
         athleteName: 'Carla',
+        phone: null,
         lastSessionAt: '2026-06-08T12:00:00.000Z',
         reasons: [{ type: 'plan_ending', endDate: '2026-06-19' }],
+      },
+    ]);
+  });
+
+  it('carries the phone the coach keeps for the athlete', async () => {
+    const coach = await registerCoach(app);
+    const ana = await seedAthlete(coach.user.coachId, 'Ana', '5511987654321');
+    await seedPlan(coach.user.coachId, ana, '2026-06-01');
+
+    const response = await getRetention(coach.accessToken);
+
+    expect(response.json().items).toEqual([
+      {
+        athleteId: ana,
+        athleteName: 'Ana',
+        phone: '5511987654321',
+        lastSessionAt: null,
+        reasons: [{ type: 'inactive', days: null }],
       },
     ]);
   });

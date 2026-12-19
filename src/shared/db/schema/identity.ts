@@ -87,6 +87,7 @@ export const coachAthleteRelations = pgTable(
     status: relationStatusEnum('status').notNull().default('pending'),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     terminatedAt: timestamp('terminated_at', { withTimezone: true }),
+    phone: text('phone'),
   },
   (table) => [
     uniqueIndex('coach_athlete_relations_pair_unique').on(table.coachId, table.athleteId),
@@ -104,6 +105,7 @@ export const athleteInvites = pgTable(
       .references(() => coachProfiles.userId, { onDelete: 'restrict' }),
     tokenHash: text('token_hash').notNull(),
     email: text('email'),
+    phone: text('phone'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     acceptedAt: timestamp('accepted_at', { withTimezone: true }),
     acceptedBy: uuid('accepted_by').references(() => users.id, { onDelete: 'restrict' }),

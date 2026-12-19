@@ -427,6 +427,124 @@ describe('athletes', () => {
     expect(list.json()).toHaveLength(0);
   });
 
+  describe('student phone', () => {
+    const createInvite = (coachToken: string, payload: Record<string, unknown>) =>
+      app.inject({ method: 'POST', url: '/athletes/invites', headers: bearer(coachToken), payload });
+
+    const patchAthlete = (coachToken: string, athleteId: string, payload: Record<string, unknown>) =>
+      app.inject({
+        method: 'PATCH',
+        url: `/athletes/${athleteId}`,
+        headers: bearer(coachToken),
+        payload,
+      });
+
+    it('normalizes every accepted format to digits with the country code', async () => {
+      const coach = await registerCoach(app);
+
+      for (const phone of ['(11) 98765-4321', '+55 11 98765-4321', '11987654321', '5511987654321']) {
+        const response = await createInvite(coach.accessToken, { phone });
+
+        expect(response.statusCode).toBe(201);
+        expect(response.json().phone).toBe('5511987654321');
+      }
+
+      const landline = await createInvite(coach.accessToken, { phone: '(11) 3456-7890' });
+      expect(landline.json().phone).toBe('551134567890');
+
+      const withoutPhone = await createInvite(coach.accessToken, {});
+      expect(withoutPhone.json().phone).toBeNull();
+
+      const list = await app.inject({
+        method: 'GET',
+        url: '/athletes/invites',
+        headers: bearer(coach.accessToken),
+      });
+      expect(list.json().map((invite: { phone: string | null }) => invite.phone)).toEqual([
+        null,
+        '551134567890',
+        '5511987654321',
+        '5511987654321',
+        '5511987654321',
+        '5511987654321',
+      ]);
+    });
+
+    it('rejects a phone that is not a Brazilian number', async () => {
+      const coach = await registerCoach(app);
+      const { athlete } = await inviteAndRegisterAthlete(coach.accessToken);
+
+      for (const phone of ['123', '+1 212 555 0100 99', 'call me 11987654321', '44 1234 567 8901', '']) {
+        const invite = await createInvite(coach.accessToken, { phone });
+        const patch = await patchAthlete(coach.accessToken, athlete.user.id, { phone });
+
+        expect(invite.statusCode).toBe(422);
+        expect(patch.statusCode).toBe(422);
+      }
+    });
+
+    it('carries the invite phone to the accepted relation, in the list and the detail', async () => {
+      const coach = await registerCoach(app);
+      const invite = await createInvite(coach.accessToken, { phone: '(21) 99876-5432' });
+      const athlete = await registerAthlete(app, { inviteToken: invite.json().token });
+
+      const detail = await app.inject({
+        method: 'GET',
+        url: `/athletes/${athlete.user.id}`,
+        headers: bearer(coach.accessToken),
+      });
+      const list = await app.inject({ method: 'GET', url: '/athletes', headers: bearer(coach.accessToken) });
+
+      expect(detail.json().phone).toBe('5521998765432');
+      expect(list.json().items[0].phone).toBe('5521998765432');
+    });
+
+    it('sets and clears the phone of an athlete', async () => {
+      const coach = await registerCoach(app);
+      const { athlete } = await inviteAndRegisterAthlete(coach.accessToken);
+
+      const set = await patchAthlete(coach.accessToken, athlete.user.id, { phone: '11 98765-4321' });
+      expect(set.statusCode).toBe(200);
+      expect(set.json()).toMatchObject({ phone: '5511987654321' });
+
+      const untouched = await patchAthlete(coach.accessToken, athlete.user.id, { goal: 'strength' });
+      expect(untouched.json()).toMatchObject({ phone: '5511987654321', goal: 'strength' });
+
+      const cleared = await patchAthlete(coach.accessToken, athlete.user.id, { phone: null });
+      expect(cleared.statusCode).toBe(200);
+      expect(cleared.json().phone).toBeNull();
+    });
+
+    it("never reads or sets another coach's student phone", async () => {
+      const coachA = await registerCoach(app, { email: 'coach-a@ironforge.test', slug: 'coach-a' });
+      const coachB = await registerCoach(app, { email: 'coach-b@ironforge.test', slug: 'coach-b' });
+      const invite = await createInvite(coachA.accessToken, { phone: '11987654321' });
+      const athlete = await registerAthlete(app, { inviteToken: invite.json().token });
+
+      const read = await app.inject({
+        method: 'GET',
+        url: `/athletes/${athlete.user.id}`,
+        headers: bearer(coachB.accessToken),
+      });
+      const write = await patchAthlete(coachB.accessToken, athlete.user.id, { phone: '21998765432' });
+      const listB = await app.inject({
+        method: 'GET',
+        url: '/athletes',
+        headers: bearer(coachB.accessToken),
+      });
+      const detailA = await app.inject({
+        method: 'GET',
+        url: `/athletes/${athlete.user.id}`,
+        headers: bearer(coachA.accessToken),
+      });
+
+      expect(read.statusCode).toBe(404);
+      expect(write.statusCode).toBe(404);
+      expect(listB.json().items).toEqual([]);
+      expect(detailA.json().phone).toBe('5511987654321');
+    });
+  });
+
   describe('own profile preferences (me)', () => {
     it('reads the default preferences of a freshly registered athlete', async () => {
       const athlete = await registerAthlete(app);

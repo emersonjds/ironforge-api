@@ -164,6 +164,7 @@ export function createAuthService(deps: {
           displayName: body.displayName,
           coachId: invite?.coachId ?? null,
           inviteId: invite?.id ?? null,
+          phone: invite?.phone ?? null,
         });
 
         return await issueSession(user);
