@@ -35,6 +35,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     equipment: 'cable',
     movementPattern: 'isolation',
     muscleEmphasis: 'stretch',
+    baseExerciseName: 'Crucifixo reto com halteres',
+    variationType: 'cabo',
   },
   {
     name: 'Flexão de braço',
@@ -53,6 +55,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     secondaryMuscles: ['triceps', 'shoulders_front'],
     equipment: 'smith',
     movementPattern: 'push_h',
+    baseExerciseName: 'Supino reto com barra',
+    variationType: 'smith',
   },
   {
     name: 'Barra fixa pronada',
@@ -82,6 +86,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     equipment: 'barbell',
     movementPattern: 'pull_h',
     difficultyLevel: 'advanced',
+    baseExerciseName: 'Remada sentada na polia',
+    variationType: 'barra',
   },
   {
     name: 'Remada sentada na polia',
@@ -159,6 +165,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     equipment: 'kettlebell',
     movementPattern: 'squat',
     difficultyLevel: 'beginner',
+    baseExerciseName: 'Leg press',
+    variationType: 'goblet',
   },
   {
     name: 'Agachamento no smith',
@@ -168,6 +176,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     secondaryMuscles: ['glutes'],
     equipment: 'smith',
     movementPattern: 'squat',
+    baseExerciseName: 'Agachamento livre com barra',
+    variationType: 'smith',
   },
   {
     name: 'Afundo caminhando com halteres',
@@ -264,6 +274,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     secondaryMuscles: [],
     equipment: 'machine',
     movementPattern: 'isolation',
+    baseExerciseName: 'Panturrilha em pé',
+    variationType: 'sentado',
   },
   {
     name: 'Panturrilha em pé com halteres',
@@ -274,6 +286,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     equipment: 'dumbbell',
     movementPattern: 'isolation',
     difficultyLevel: 'beginner',
+    baseExerciseName: 'Panturrilha em pé',
+    variationType: 'halteres',
   },
   {
     name: 'Desenvolvimento militar',
@@ -311,6 +325,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     secondaryMuscles: [],
     equipment: 'cable',
     movementPattern: 'isolation',
+    baseExerciseName: 'Elevação lateral com halteres',
+    variationType: 'cabo',
   },
   {
     name: 'Crucifixo inverso na máquina',
@@ -339,6 +355,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     secondaryMuscles: ['back_upper'],
     equipment: 'cable',
     movementPattern: 'pull_h',
+    baseExerciseName: 'Afastamento com elástico',
+    variationType: 'cabo',
   },
   {
     name: 'Rosca direta com barra',
@@ -444,6 +462,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     secondaryMuscles: [],
     equipment: 'cable',
     movementPattern: 'isolation',
+    baseExerciseName: 'Abdominal supra',
+    variationType: 'cabo',
   },
   {
     name: 'Agachamento no hack',
@@ -453,6 +473,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     secondaryMuscles: ['glutes'],
     equipment: 'machine',
     movementPattern: 'squat',
+    baseExerciseName: 'Agachamento livre com barra',
+    variationType: 'hack',
   },
   {
     name: 'Leg press horizontal',
@@ -675,6 +697,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     secondaryMuscles: [],
     equipment: 'machine',
     movementPattern: 'isolation',
+    baseExerciseName: 'Crucifixo reto com halteres',
+    variationType: 'maquina',
   },
   {
     name: 'Supino reto com halteres',
@@ -706,7 +730,7 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     secondaryMuscles: ['forearms'],
     equipment: 'dumbbell',
     movementPattern: 'isolation',
-    baseExerciseName: 'Rosca direta com halteres',
+    baseExerciseName: 'Rosca direta com barra',
     variationType: 'alternada',
   },
   {
@@ -718,7 +742,7 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     equipment: 'dumbbell',
     movementPattern: 'isolation',
     isUnilateral: true,
-    baseExerciseName: 'Rosca direta com halteres',
+    baseExerciseName: 'Rosca direta com barra',
     variationType: 'concentrada',
   },
   {
@@ -742,6 +766,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     equipment: 'dumbbell',
     movementPattern: 'isolation',
     muscleEmphasis: 'stretch',
+    baseExerciseName: 'Tríceps na polia',
+    variationType: 'halteres',
   },
   {
     name: 'Mergulho no banco',
@@ -825,6 +851,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     equipment: 'machine',
     movementPattern: 'isolation',
     equipmentDetail: 'leg press',
+    baseExerciseName: 'Panturrilha em pé',
+    variationType: 'leg_press',
   },
   {
     name: 'Panturrilha unilateral em pé',
@@ -867,6 +895,8 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     equipment: 'cable',
     movementPattern: 'pull_h',
     isUnilateral: true,
+    baseExerciseName: 'Remada unilateral com halter apoiado no banco',
+    variationType: 'cabo',
   },
   {
     name: 'Desenvolvimento na máquina',
@@ -879,5 +909,89 @@ export const GLOBAL_EXERCISES: GlobalExerciseSeed[] = [
     baseExerciseName: 'Desenvolvimento com halteres',
     variationType: 'maquina',
     equipmentDetail: 'máquina',
+  },
+  {
+    name: 'Puxada frontal com elástico',
+    instructions:
+      'Prenda o elástico no alto, acima da cabeça, e ajoelhe ou sente de frente para ele.\nSegure as pontas com os braços estendidos e o peito aberto.\nPuxe os cotovelos para baixo e para trás até as mãos chegarem perto do peito.\nVolte controlado até estender os braços.\nErro comum: Não jogue o tronco para trás para puxar — o trabalho é das costas.',
+    primaryMuscle: 'back_lats',
+    secondaryMuscles: ['biceps'],
+    equipment: 'band',
+    movementPattern: 'pull_v',
+    baseExerciseName: 'Puxada frontal',
+    variationType: 'elastico',
+    equipmentDetail: 'elástico',
+  },
+  {
+    name: 'Agachamento sissy',
+    instructions:
+      'Fique em pé segurando um apoio fixo com uma das mãos, pés na largura do quadril.\nSuba na ponta dos pés e leve os joelhos à frente enquanto inclina o tronco para trás, quadril estendido.\nDesça até onde controlar, sentindo o alongamento na frente da coxa.\nEstenda os joelhos para voltar à posição inicial.\nErro comum: Não dobre o quadril — o tronco e as coxas ficam alinhados.',
+    primaryMuscle: 'quads',
+    secondaryMuscles: [],
+    equipment: 'bodyweight',
+    movementPattern: 'squat',
+    difficultyLevel: 'intermediate',
+    baseExerciseName: 'Cadeira extensora',
+    variationType: 'peso_corporal',
+  },
+  {
+    name: 'Flexão nórdica',
+    instructions:
+      'Ajoelhe em um colchonete com os calcanhares presos sob um apoio ou segurados por um parceiro.\nCom o tronco e as coxas alinhados, incline o corpo à frente o mais devagar possível.\nApoie as mãos no chão quando não conseguir mais segurar a descida.\nEmpurre o chão de leve e puxe com os posteriores para voltar.\nErro comum: Não dobre o quadril durante a descida.',
+    primaryMuscle: 'hamstrings',
+    secondaryMuscles: ['glutes'],
+    equipment: 'bodyweight',
+    movementPattern: 'isolation',
+    difficultyLevel: 'advanced',
+    baseExerciseName: 'Mesa flexora',
+    variationType: 'peso_corporal',
+  },
+  {
+    name: 'Crucifixo inverso com halteres',
+    instructions:
+      'Incline o tronco à frente com a coluna neutra, halteres pendurados abaixo dos ombros.\nCom os cotovelos levemente flexionados, abra os braços para os lados até a linha dos ombros.\nContraia a parte de trás dos ombros no alto e desça controlado.\nErro comum: Não use impulso do tronco nem junte as escápulas demais — o foco é o deltoide posterior.',
+    primaryMuscle: 'shoulders_rear',
+    secondaryMuscles: ['back_upper'],
+    equipment: 'dumbbell',
+    movementPattern: 'isolation',
+    baseExerciseName: 'Crucifixo inverso na máquina',
+    variationType: 'halteres',
+  },
+  {
+    name: 'Abdução de quadril com elástico',
+    instructions:
+      'Coloque o elástico logo acima dos joelhos e sente-se com os pés apoiados no chão.\nAfaste os joelhos para os lados contra a resistência do elástico.\nSegure um segundo na abertura máxima e volte controlado.\nErro comum: Não deixe o elástico fechar os joelhos de uma vez na volta.',
+    primaryMuscle: 'glutes',
+    secondaryMuscles: [],
+    equipment: 'band',
+    movementPattern: 'isolation',
+    difficultyLevel: 'beginner',
+    baseExerciseName: 'Cadeira abdutora',
+    variationType: 'elastico',
+    equipmentDetail: 'elástico',
+  },
+  {
+    name: 'Rotação de tronco com elástico',
+    instructions:
+      'Prenda o elástico na altura do peito e fique de lado para ele, pés na largura dos ombros.\nSegure a ponta com as duas mãos, braços estendidos à frente do peito.\nGire o tronco para longe do ponto de fixação, mantendo o quadril parado.\nVolte controlado até a posição inicial.\nErro comum: Não gire o quadril junto — a rotação vem do tronco.',
+    primaryMuscle: 'core',
+    secondaryMuscles: [],
+    equipment: 'band',
+    movementPattern: 'isolation',
+    baseExerciseName: 'Rotação de tronco na polia',
+    variationType: 'elastico',
+    equipmentDetail: 'elástico',
+  },
+  {
+    name: 'Coice de glúteo em quatro apoios',
+    instructions:
+      'Fique em quatro apoios, mãos sob os ombros e joelhos sob o quadril.\nCom o joelho dobrado a 90 graus, empurre o calcanhar para cima até a coxa ficar alinhada ao tronco.\nContraia o glúteo no alto e desça controlado.\nErro comum: Não arqueie a lombar para subir mais a perna.',
+    primaryMuscle: 'glutes',
+    secondaryMuscles: ['hamstrings'],
+    equipment: 'bodyweight',
+    movementPattern: 'isolation',
+    difficultyLevel: 'beginner',
+    baseExerciseName: 'Coice no cabo',
+    variationType: 'peso_corporal',
   },
 ];

@@ -59,8 +59,10 @@ export function createAthleteService(deps: {
 
     update(coachId: string, athleteId: string, patch: UpdateAthleteBody) {
       return withTenant(db, coachId, async (tx) => {
+        const { phone, ...profilePatch } = patch;
         await requireAthlete(tx, coachId, athleteId, 'active');
-        await repository.updateProfile(tx, athleteId, patch);
+        await repository.updateProfile(tx, athleteId, profilePatch);
+        if (phone !== undefined) await repository.updatePhone(tx, coachId, athleteId, phone);
 
         return requireAthlete(tx, coachId, athleteId);
       });
@@ -90,6 +92,7 @@ export function createAthleteService(deps: {
           coachId,
           tokenHash: hashToken(token),
           email: body.email ?? null,
+          phone: body.phone ?? null,
           expiresAt: new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
         });
 
@@ -115,6 +118,7 @@ export function createAthleteService(deps: {
           token,
           deepLink,
           email: invite.email,
+          phone: invite.phone,
           expiresAt: invite.expiresAt,
         };
       });

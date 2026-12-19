@@ -50,6 +50,7 @@ const athleteSelection = {
   restrictions: athleteProfiles.restrictions,
   startedAt: coachAthleteRelations.startedAt,
   terminatedAt: coachAthleteRelations.terminatedAt,
+  phone: coachAthleteRelations.phone,
 };
 
 export function createAthleteRepository() {
@@ -124,6 +125,15 @@ export function createAthleteRepository() {
       return row;
     },
 
+    async updatePhone(tx: Db, coachId: string, athleteId: string, phone: string | null) {
+      await tx
+        .update(coachAthleteRelations)
+        .set({ phone })
+        .where(
+          and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.athleteId, athleteId)),
+        );
+    },
+
     async terminate(tx: Db, coachId: string, athleteId: string) {
       await tx
         .update(coachAthleteRelations)
@@ -179,7 +189,13 @@ export function createAthleteRepository() {
 
     async createInvite(
       tx: Db,
-      input: { coachId: string; tokenHash: string; email: string | null; expiresAt: Date },
+      input: {
+        coachId: string;
+        tokenHash: string;
+        email: string | null;
+        phone: string | null;
+        expiresAt: Date;
+      },
     ) {
       const [row] = await tx.insert(athleteInvites).values(input).returning();
 
@@ -191,6 +207,7 @@ export function createAthleteRepository() {
         .select({
           id: athleteInvites.id,
           email: athleteInvites.email,
+          phone: athleteInvites.phone,
           expiresAt: athleteInvites.expiresAt,
           createdAt: athleteInvites.createdAt,
         })

@@ -2774,6 +2774,16 @@
                           "athleteName": {
                             "type": "string"
                           },
+                          "phone": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "lastSessionAt": {
                             "anyOf": [
                               {
@@ -2874,6 +2884,7 @@
                         "required": [
                           "athleteId",
                           "athleteName",
+                          "phone",
                           "lastSessionAt",
                           "reasons"
                         ],
@@ -3333,6 +3344,16 @@
                               "type": "string"
                             }
                           },
+                          "phone": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "startedAt": {
                             "type": "string",
                             "format": "date-time"
@@ -3360,6 +3381,7 @@
                           "unitSystem",
                           "bodyweightKg",
                           "restrictions",
+                          "phone",
                           "startedAt",
                           "terminatedAt"
                         ],
@@ -3553,6 +3575,16 @@
                         "type": "string",
                         "format": "date-time"
                       },
+                      "phone": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "createdAt": {
                         "type": "string",
                         "format": "date-time"
@@ -3562,6 +3594,7 @@
                       "id",
                       "email",
                       "expiresAt",
+                      "phone",
                       "createdAt"
                     ],
                     "additionalProperties": false
@@ -3673,6 +3706,11 @@
                     "type": "string",
                     "format": "email",
                     "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "pattern": "^[\\d\\s()+-]+$"
                   }
                 }
               }
@@ -3718,6 +3756,16 @@
                     "expiresAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "phone": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -3725,7 +3773,8 @@
                     "token",
                     "deepLink",
                     "email",
-                    "expiresAt"
+                    "expiresAt",
+                    "phone"
                   ],
                   "additionalProperties": false
                 }
@@ -4782,6 +4831,16 @@
                         "type": "string"
                       }
                     },
+                    "phone": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "startedAt": {
                       "type": "string",
                       "format": "date-time"
@@ -4809,6 +4868,7 @@
                     "unitSystem",
                     "bodyweightKg",
                     "restrictions",
+                    "phone",
                     "startedAt",
                     "terminatedAt"
                   ],
@@ -4999,6 +5059,18 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "phone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 30,
+                        "pattern": "^[\\d\\s()+-]+$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -5102,6 +5174,16 @@
                         "type": "string"
                       }
                     },
+                    "phone": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "startedAt": {
                       "type": "string",
                       "format": "date-time"
@@ -5129,6 +5211,7 @@
                     "unitSystem",
                     "bodyweightKg",
                     "restrictions",
+                    "phone",
                     "startedAt",
                     "terminatedAt"
                   ],
