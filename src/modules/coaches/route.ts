@@ -5,8 +5,10 @@ import { createCoachRepository } from './repository.js';
 import {
   coachDashboardSchema,
   coachProfileSchema,
+  coachRetentionSchema,
   dashboardQuerySchema,
   publicCoachSchema,
+  retentionQuerySchema,
   slugParamsSchema,
   updateCoachBodySchema,
 } from './schema.js';
@@ -60,6 +62,30 @@ export const coachesRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) => service.getDashboard(requireCoach(request), request.query.tz),
+  );
+
+  app.get(
+    '/coaches/me/retention',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['coaches'],
+        operationId: 'getCoachRetention',
+        summary: 'List active athletes at risk of dropping out, with the reasons',
+        description:
+          'Reasons: `inactive` when an athlete with an active plan has no ended session in the last `inactiveDays` days ' +
+          '(`days` since the last one, null if never trained); `load_stalled` when an exercise was logged in at least 3 ' +
+          'distinct ended sessions in the last 21 days and its top set weight there is at most the top weight of the 21 days ' +
+          'before (which must have at least one set), at most 2 per athlete, heaviest first; `plan_ending` when an active ' +
+          'plan ends in the next 14 days. Only athletes with a reason, inactive first (never trained, then most days), ' +
+          'then load_stalled, then plan_ending; at most 50.',
+        security: [{ bearerAuth: [] }],
+        querystring: retentionQuerySchema,
+        response: { 200: coachRetentionSchema, ...errorResponses(401, 403, 422) },
+      },
+    },
+    async (request) =>
+      service.getRetention(requireCoach(request), request.query.inactiveDays, request.query.tz),
   );
 
   app.get(
