@@ -2,7 +2,14 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { authenticate, requireCoach } from '../../shared/auth/guard.js';
 import { errorResponses } from '../../shared/http/openapi.js';
 import { createCoachRepository } from './repository.js';
-import { coachProfileSchema, publicCoachSchema, slugParamsSchema, updateCoachBodySchema } from './schema.js';
+import {
+  coachDashboardSchema,
+  coachProfileSchema,
+  dashboardQuerySchema,
+  publicCoachSchema,
+  slugParamsSchema,
+  updateCoachBodySchema,
+} from './schema.js';
 import { createCoachService } from './service.js';
 
 export const coachesRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -37,6 +44,22 @@ export const coachesRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) => service.updateMe(requireCoach(request), request.body),
+  );
+
+  app.get(
+    '/coaches/me/dashboard',
+    {
+      onRequest: [authenticate],
+      schema: {
+        tags: ['coaches'],
+        operationId: 'getCoachDashboard',
+        summary: "Summarize the authenticated coach's day, week, ending plans and athletes needing attention",
+        security: [{ bearerAuth: [] }],
+        querystring: dashboardQuerySchema,
+        response: { 200: coachDashboardSchema, ...errorResponses(401, 403, 422) },
+      },
+    },
+    async (request) => service.getDashboard(requireCoach(request), request.query.tz),
   );
 
   app.get(
