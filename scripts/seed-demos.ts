@@ -29,7 +29,10 @@ export async function linkPlatformDemos(db: Database) {
       .limit(1);
 
     if (existing) {
-      await db.update(videos).set({ title: demo.exerciseName }).where(eq(videos.id, existing.id));
+      await db
+        .update(videos)
+        .set({ title: demo.exerciseName, performerGender: demo.performerGender ?? 'all' })
+        .where(eq(videos.id, existing.id));
     }
 
     const videoId =
