@@ -125,6 +125,7 @@ export function createAuthRepository(db: Database) {
       displayName: string;
       coachId: string | null;
       inviteId: string | null;
+      phone: string | null;
     }) {
       return db.transaction(async (tx) => {
         const [user] = await tx
@@ -141,7 +142,7 @@ export function createAuthRepository(db: Database) {
         if (input.coachId) {
           await tx
             .insert(coachAthleteRelations)
-            .values({ coachId: input.coachId, athleteId: user!.id, status: 'active' });
+            .values({ coachId: input.coachId, athleteId: user!.id, status: 'active', phone: input.phone });
         }
 
         if (input.inviteId) {

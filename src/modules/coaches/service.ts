@@ -73,12 +73,15 @@ export function createCoachService(deps: { db: Database; repository: CoachReposi
         const plansEnding = await repository.plansEnding(tx, coachId, now, timeZone, RETENTION_LIMIT);
         const lastSessions = await repository.lastSessionByAthlete(tx, coachId);
         const lastSessionAt = new Map(lastSessions.map((row) => [row.athleteId, row.lastSessionAt]));
+        const phones = await repository.athletePhones(tx, coachId);
+        const phoneByAthlete = new Map(phones.map((row) => [row.athleteId, row.phone]));
         const items = new Map<string, RetentionItem>();
 
         const addReason = (athleteId: string, athleteName: string, reason: RetentionReason) => {
           const item = items.get(athleteId) ?? {
             athleteId,
             athleteName,
+            phone: phoneByAthlete.get(athleteId) ?? null,
             lastSessionAt: lastSessionAt.get(athleteId) ?? null,
             reasons: [],
           };

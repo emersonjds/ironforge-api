@@ -8,6 +8,7 @@ import {
   unitSystemSchema,
   videoPerformerPrefSchema,
 } from '../../shared/domain/enums.js';
+import { phoneSchema } from '../../shared/domain/phone.js';
 
 export const athleteListQuerySchema = z.object({
   status: z
@@ -31,6 +32,7 @@ export const athleteSchema = z.object({
   unitSystem: unitSystemSchema,
   bodyweightKg: z.number().nullable(),
   restrictions: z.array(z.string()),
+  phone: z.string().nullable(),
   startedAt: z.date(),
   terminatedAt: z.date().nullable(),
 });
@@ -48,10 +50,12 @@ export const updateAthleteBodySchema = z.object({
   unitSystem: unitSystemSchema.optional(),
   bodyweightKg: z.number().positive().max(500).nullable().optional(),
   restrictions: z.array(z.string()).optional(),
+  phone: phoneSchema.nullable().optional(),
 });
 
 export const createInviteBodySchema = z.object({
   email: z.email().optional(),
+  phone: phoneSchema.optional(),
 });
 
 export const inviteResponseSchema = z.object({
@@ -60,12 +64,14 @@ export const inviteResponseSchema = z.object({
   deepLink: z.string(),
   email: z.email().nullable(),
   expiresAt: z.date(),
+  phone: z.string().nullable(),
 });
 
 export const pendingInviteSchema = z.object({
   id: z.uuid(),
   email: z.email().nullable(),
   expiresAt: z.date(),
+  phone: z.string().nullable(),
   createdAt: z.date(),
 });
 

@@ -212,6 +212,13 @@ export function createCoachRepository(db: Database) {
         .orderBy(asc(users.displayName), sql`${recentTop} desc`, asc(exercises.name));
     },
 
+    athletePhones(tx: Db, coachId: string) {
+      return tx
+        .select({ athleteId: coachAthleteRelations.athleteId, phone: coachAthleteRelations.phone })
+        .from(coachAthleteRelations)
+        .where(and(eq(coachAthleteRelations.coachId, coachId), isNotNull(coachAthleteRelations.phone)));
+    },
+
     lastSessionByAthlete(tx: Db, coachId: string) {
       return tx
         .select({
