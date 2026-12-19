@@ -164,3 +164,47 @@ export const slugParamsSchema = z.object({ slug: z.string() });
 export type UpdateCoachBody = z.infer<typeof updateCoachBodySchema>;
 export type CoachProfileView = z.infer<typeof coachProfileSchema>;
 export type PublicCoachView = z.infer<typeof publicCoachSchema>;
+
+const isTimeZone = (value: string) => {
+  try {
+    return Boolean(new Intl.DateTimeFormat('en-US', { timeZone: value }).resolvedOptions().timeZone);
+  } catch {
+    return false;
+  }
+};
+
+export const dashboardQuerySchema = z.object({
+  tz: z.string().refine(isTimeZone, 'tz must be an IANA time zone name.').default('America/Sao_Paulo'),
+});
+
+const count = z.number().int().nonnegative();
+
+export const coachDashboardSchema = z.object({
+  today: z.object({ sessionsCompleted: count, athletesTrained: count }),
+  week: z.object({ activeAthletes: count, athletesTrained: count, adherenceRate: z.number().min(0).max(1) }),
+  plansEnding: z.array(
+    z.object({
+      assignmentId: z.uuid(),
+      athleteId: z.uuid(),
+      athleteName: z.string(),
+      planName: z.string(),
+      endDate: z.iso.date(),
+    }),
+  ),
+  attention: z.object({
+    painFlags: z.array(
+      z.object({
+        sessionId: z.uuid(),
+        athleteId: z.uuid(),
+        athleteName: z.string(),
+        endedAt: z.date(),
+        note: z.string().nullable(),
+      }),
+    ),
+    inactiveAthletes: z.array(
+      z.object({ athleteId: z.uuid(), athleteName: z.string(), lastSessionAt: z.date().nullable() }),
+    ),
+  }),
+});
+
+export type CoachDashboard = z.infer<typeof coachDashboardSchema>;

@@ -1,9 +1,11 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
 import {
+  assignedPlans,
   coachAthleteRelations,
   coachPaymentAudit,
   coachProfiles,
+  sessions,
   users,
 } from '../../shared/db/schema/index.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
@@ -24,6 +26,19 @@ type CoachProfilePatch = Partial<
     | 'paymentNotes'
   >
 > & { displayName?: string };
+
+const instant = (now: Date) => sql`${now.toISOString()}::timestamptz`;
+
+const localNow = (now: Date, timeZone: string) => sql`(${instant(now)} at time zone ${timeZone}::text)`;
+
+const localStartOf = (unit: 'day' | 'week', now: Date, timeZone: string) =>
+  sql`(date_trunc(${unit}::text, ${localNow(now, timeZone)}) at time zone ${timeZone}::text)`;
+
+const activeAthleteIds = (tx: Db, coachId: string) =>
+  tx
+    .select({ athleteId: coachAthleteRelations.athleteId })
+    .from(coachAthleteRelations)
+    .where(and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.status, 'active')));
 
 export function createCoachRepository(db: Database) {
   return {
@@ -71,6 +86,92 @@ export function createCoachRepository(db: Database) {
         .where(and(eq(coachAthleteRelations.coachId, coachId), eq(coachAthleteRelations.status, 'active')));
 
       return row?.count ?? 0;
+    },
+
+    async sessionTotals(tx: Db, coachId: string, now: Date, timeZone: string) {
+      const endedToday = sql`${sessions.endedAt} >= ${localStartOf('day', now, timeZone)}`;
+      const [row] = await tx
+        .select({
+          sessionsToday: sql<number>`(count(*) filter (where ${endedToday}))::int`,
+          athletesToday: sql<number>`(count(distinct ${sessions.athleteId}) filter (where ${endedToday}))::int`,
+          athletesThisWeek: sql<number>`count(distinct ${sessions.athleteId})::int`,
+        })
+        .from(sessions)
+        .where(
+          and(
+            inArray(sessions.athleteId, activeAthleteIds(tx, coachId)),
+            isNull(sessions.deletedAt),
+            gte(sessions.endedAt, localStartOf('week', now, timeZone)),
+          ),
+        );
+
+      return row ?? { sessionsToday: 0, athletesToday: 0, athletesThisWeek: 0 };
+    },
+
+    plansEnding(tx: Db, coachId: string, now: Date, timeZone: string) {
+      const endDate = sql`(${assignedPlans.startDate} + ${assignedPlans.weeks} * 7 - 1)`;
+      const today = sql`(${localNow(now, timeZone)})::date`;
+
+      return tx
+        .select({
+          assignmentId: assignedPlans.id,
+          athleteId: assignedPlans.athleteId,
+          athleteName: users.displayName,
+          planName: assignedPlans.name,
+          endDate: sql<string>`${endDate}::text`,
+        })
+        .from(assignedPlans)
+        .innerJoin(users, eq(users.id, assignedPlans.athleteId))
+        .where(
+          and(
+            eq(assignedPlans.coachId, coachId),
+            eq(assignedPlans.status, 'active'),
+            isNull(assignedPlans.deletedAt),
+            inArray(assignedPlans.athleteId, activeAthleteIds(tx, coachId)),
+            sql`${endDate} between ${today} and ${today} + 14`,
+          ),
+        )
+        .orderBy(asc(endDate), asc(users.displayName))
+        .limit(10);
+    },
+
+    inactiveAthletes(tx: Db, coachId: string, now: Date) {
+      const lastSessionAt = sql`max(${sessions.endedAt})`;
+      const activePlan = tx
+        .select({ id: assignedPlans.id })
+        .from(assignedPlans)
+        .where(
+          and(
+            eq(assignedPlans.athleteId, coachAthleteRelations.athleteId),
+            eq(assignedPlans.coachId, coachId),
+            eq(assignedPlans.status, 'active'),
+            isNull(assignedPlans.deletedAt),
+          ),
+        );
+
+      return tx
+        .select({
+          athleteId: users.id,
+          athleteName: users.displayName,
+          lastSessionAt: sql<Date | null>`${lastSessionAt}`.mapWith(sessions.endedAt),
+        })
+        .from(coachAthleteRelations)
+        .innerJoin(users, eq(users.id, coachAthleteRelations.athleteId))
+        .leftJoin(
+          sessions,
+          and(eq(sessions.athleteId, coachAthleteRelations.athleteId), isNull(sessions.deletedAt)),
+        )
+        .where(
+          and(
+            eq(coachAthleteRelations.coachId, coachId),
+            eq(coachAthleteRelations.status, 'active'),
+            exists(activePlan),
+          ),
+        )
+        .groupBy(users.id, users.displayName)
+        .having(or(isNull(lastSessionAt), lt(lastSessionAt, sql`${instant(now)} - interval '7 days'`)))
+        .orderBy(sql`${lastSessionAt} asc nulls first`, asc(users.displayName))
+        .limit(10);
     },
 
     async update(tx: Db, coachId: string, patch: CoachProfilePatch) {
