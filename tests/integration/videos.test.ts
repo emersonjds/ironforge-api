@@ -562,7 +562,7 @@ describe('videos', () => {
     expect(response.statusCode).toBe(401);
   });
 
-  it("resolves the demo gender filter from the athlete's own preference", async () => {
+  it("orders demos by the athlete's gender without hiding the others", async () => {
     const coach = await registerCoach(app);
     const exerciseId = await seedGlobalExercise();
     const schema = await import('../../src/shared/db/schema/index.js');
@@ -602,7 +602,7 @@ describe('videos', () => {
       .returning({ id: schema.videos.id });
 
     await db.insert(schema.exerciseDemos).values([
-      { exerciseId, videoId: maleVideo!.id },
+      { exerciseId, videoId: maleVideo!.id, isPrimary: true },
       { exerciseId, videoId: femaleVideo!.id },
       { exerciseId, videoId: neutralVideo!.id },
     ]);
@@ -618,24 +618,28 @@ describe('videos', () => {
       inviteToken: invite.json().token,
     });
 
-    await app.inject({
-      method: 'PATCH',
-      url: '/athletes/me',
-      headers: bearer(athlete.accessToken),
-      payload: { gender: 'female', videoPerformerPref: 'same' },
-    });
-
-    const filtered = await app.inject({
+    const beforeGender = await app.inject({
       method: 'GET',
       url: `/exercises/${exerciseId}/demos`,
       headers: bearer(athlete.accessToken),
     });
-    const filteredTitles = filtered
-      .json()
-      .map((demo: { title: string }) => demo.title)
-      .sort();
+    expect(beforeGender.json()).toHaveLength(3);
 
-    expect(filteredTitles).toEqual(['Female demo', 'Neutral demo']);
+    await app.inject({
+      method: 'PATCH',
+      url: '/athletes/me',
+      headers: bearer(athlete.accessToken),
+      payload: { gender: 'female', videoPerformerPref: 'any' },
+    });
+
+    const ordered = await app.inject({
+      method: 'GET',
+      url: `/exercises/${exerciseId}/demos`,
+      headers: bearer(athlete.accessToken),
+    });
+    const orderedTitles = ordered.json().map((demo: { title: string }) => demo.title);
+    expect(orderedTitles).toHaveLength(3);
+    expect(orderedTitles[2]).toBe('Male demo');
 
     const explicit = await app.inject({
       method: 'GET',
@@ -647,20 +651,6 @@ describe('videos', () => {
       .map((demo: { title: string }) => demo.title)
       .sort();
     expect(explicitTitles).toEqual(['Male demo', 'Neutral demo']);
-
-    await app.inject({
-      method: 'PATCH',
-      url: '/athletes/me',
-      headers: bearer(athlete.accessToken),
-      payload: { videoPerformerPref: 'any' },
-    });
-
-    const anyPref = await app.inject({
-      method: 'GET',
-      url: `/exercises/${exerciseId}/demos`,
-      headers: bearer(athlete.accessToken),
-    });
-    expect(anyPref.json()).toHaveLength(3);
   });
 
   it('does not filter by gender for a coach viewer', async () => {
