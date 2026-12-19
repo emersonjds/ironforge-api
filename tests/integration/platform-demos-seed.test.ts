@@ -43,6 +43,32 @@ describe('platform demo videos seed', () => {
     expect(crunch?.title).toBe('Abdominal na polia');
   });
 
+  it("corrects the performer's gender of a catalog video that already exists", async () => {
+    await seedGlobalExercises(db);
+    await db.insert(videos).values({
+      coachId: null,
+      source: 'youtube',
+      title: 'Abdominal na polia',
+      status: 'ready',
+      youtubeVideoId: 'kbwnfTu9p3M',
+      performerGender: 'female',
+    });
+
+    await linkPlatformDemos(db);
+
+    const rows = await db
+      .select({ youtubeId: videos.youtubeVideoId, performerGender: videos.performerGender })
+      .from(videos)
+      .where(isNull(videos.coachId));
+    const seededGender = new Map(
+      PLATFORM_DEMOS.map((demo) => [demo.youtubeId, demo.performerGender ?? 'all']),
+    );
+
+    for (const row of rows) {
+      expect(row.performerGender).toBe(seededGender.get(row.youtubeId ?? ''));
+    }
+  });
+
   it('only demonstrates exercises from the global catalog', () => {
     const catalogNames = new Set(GLOBAL_EXERCISES.map((exercise) => exercise.name));
 
