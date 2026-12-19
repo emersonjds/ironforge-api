@@ -1,11 +1,13 @@
-import { and, asc, eq, exists, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../../shared/db/client.js';
 import {
   assignedPlans,
   coachAthleteRelations,
   coachPaymentAudit,
   coachProfiles,
+  exercises,
   sessions,
+  setLogs,
   users,
 } from '../../shared/db/schema/index.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
@@ -108,7 +110,7 @@ export function createCoachRepository(db: Database) {
       return row ?? { sessionsToday: 0, athletesToday: 0, athletesThisWeek: 0 };
     },
 
-    plansEnding(tx: Db, coachId: string, now: Date, timeZone: string) {
+    plansEnding(tx: Db, coachId: string, now: Date, timeZone: string, limit = 10) {
       const endDate = sql`(${assignedPlans.startDate} + ${assignedPlans.weeks} * 7 - 1)`;
       const today = sql`(${localNow(now, timeZone)})::date`;
 
@@ -132,10 +134,10 @@ export function createCoachRepository(db: Database) {
           ),
         )
         .orderBy(asc(endDate), asc(users.displayName))
-        .limit(10);
+        .limit(limit);
     },
 
-    inactiveAthletes(tx: Db, coachId: string, now: Date) {
+    inactiveAthletes(tx: Db, coachId: string, now: Date, days = 7, limit = 10) {
       const lastSessionAt = sql`max(${sessions.endedAt})`;
       const activePlan = tx
         .select({ id: assignedPlans.id })
@@ -169,9 +171,62 @@ export function createCoachRepository(db: Database) {
           ),
         )
         .groupBy(users.id, users.displayName)
-        .having(or(isNull(lastSessionAt), lt(lastSessionAt, sql`${instant(now)} - interval '7 days'`)))
+        .having(
+          or(
+            isNull(lastSessionAt),
+            lt(lastSessionAt, sql`${instant(now)} - ${days}::int * interval '1 day'`),
+          ),
+        )
         .orderBy(sql`${lastSessionAt} asc nulls first`, asc(users.displayName))
-        .limit(10);
+        .limit(limit);
+    },
+
+    stalledLoads(tx: Db, coachId: string, now: Date) {
+      const inRecentWindow = sql`${sessions.endedAt} >= ${instant(now)} - interval '21 days'`;
+      const recentTop = sql<number>`max(${setLogs.weight}) filter (where ${inRecentWindow})`;
+      const earlierTop = sql`max(${setLogs.weight}) filter (where not ${inRecentWindow})`;
+      const recentSessions = sql`count(distinct ${sessions.id}) filter (where ${inRecentWindow})`;
+
+      return tx
+        .select({
+          athleteId: sessions.athleteId,
+          athleteName: users.displayName,
+          exerciseId: exercises.id,
+          exerciseName: exercises.name,
+          topWeight: recentTop.mapWith(Number),
+        })
+        .from(setLogs)
+        .innerJoin(sessions, eq(sessions.id, setLogs.sessionId))
+        .innerJoin(exercises, eq(exercises.id, setLogs.exerciseId))
+        .innerJoin(users, eq(users.id, sessions.athleteId))
+        .where(
+          and(
+            inArray(sessions.athleteId, activeAthleteIds(tx, coachId)),
+            isNull(sessions.deletedAt),
+            isNull(setLogs.deletedAt),
+            gte(sessions.endedAt, sql`${instant(now)} - interval '42 days'`),
+          ),
+        )
+        .groupBy(sessions.athleteId, users.displayName, exercises.id, exercises.name)
+        .having(sql`${recentSessions} >= 3 and ${recentTop} <= ${earlierTop}`)
+        .orderBy(asc(users.displayName), sql`${recentTop} desc`, asc(exercises.name));
+    },
+
+    lastSessionByAthlete(tx: Db, coachId: string) {
+      return tx
+        .select({
+          athleteId: sessions.athleteId,
+          lastSessionAt: sql<Date>`max(${sessions.endedAt})`.mapWith(sessions.endedAt),
+        })
+        .from(sessions)
+        .where(
+          and(
+            inArray(sessions.athleteId, activeAthleteIds(tx, coachId)),
+            isNull(sessions.deletedAt),
+            isNotNull(sessions.endedAt),
+          ),
+        )
+        .groupBy(sessions.athleteId);
     },
 
     async update(tx: Db, coachId: string, patch: CoachProfilePatch) {
