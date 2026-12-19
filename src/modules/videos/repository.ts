@@ -250,7 +250,7 @@ export function createVideosRepository() {
         .leftJoin(users, eq(users.id, videos.coachId))
         .where(and(...filters))
         .orderBy(
-          sql`case when ${preferredGender ?? null}::text is null or ${videos.performerGender}::text in ('all', ${preferredGender ?? null}::text) then 0 else 1 end`,
+          sql`case when ${preferredGender ?? null}::text is null or ${videos.performerGender}::text = ${preferredGender ?? null}::text then 0 when ${videos.performerGender}::text = 'all' then 1 else 2 end`,
           sql`case when ${exerciseDemos.coachId} is not null then 0 else 1 end`,
           sql`case when ${exerciseDemos.isPrimary} then 0 else 1 end`,
           desc(exerciseDemos.createdAt),
