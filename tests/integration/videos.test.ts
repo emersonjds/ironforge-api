@@ -604,7 +604,7 @@ describe('videos', () => {
     await db.insert(schema.exerciseDemos).values([
       { exerciseId, videoId: maleVideo!.id, isPrimary: true },
       { exerciseId, videoId: femaleVideo!.id },
-      { exerciseId, videoId: neutralVideo!.id },
+      { exerciseId, videoId: neutralVideo!.id, isPrimary: true },
     ]);
 
     const invite = await app.inject({
@@ -638,8 +638,7 @@ describe('videos', () => {
       headers: bearer(athlete.accessToken),
     });
     const orderedTitles = ordered.json().map((demo: { title: string }) => demo.title);
-    expect(orderedTitles).toHaveLength(3);
-    expect(orderedTitles[2]).toBe('Male demo');
+    expect(orderedTitles).toEqual(['Female demo', 'Neutral demo', 'Male demo']);
 
     const explicit = await app.inject({
       method: 'GET',
