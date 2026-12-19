@@ -217,7 +217,13 @@ export function createVideosRepository() {
         );
     },
 
-    listDemos(db: Db, exerciseId: string, coachId: string | null, performerGender?: string) {
+    listDemos(
+      db: Db,
+      exerciseId: string,
+      coachId: string | null,
+      performerGender?: string,
+      preferredGender?: string,
+    ) {
       const filters = [
         eq(exerciseDemos.exerciseId, exerciseId),
         isNull(videos.deletedAt),
@@ -244,6 +250,7 @@ export function createVideosRepository() {
         .leftJoin(users, eq(users.id, videos.coachId))
         .where(and(...filters))
         .orderBy(
+          sql`case when ${preferredGender ?? null}::text is null or ${videos.performerGender}::text in ('all', ${preferredGender ?? null}::text) then 0 else 1 end`,
           sql`case when ${exerciseDemos.coachId} is not null then 0 else 1 end`,
           sql`case when ${exerciseDemos.isPrimary} then 0 else 1 end`,
           desc(exerciseDemos.createdAt),
