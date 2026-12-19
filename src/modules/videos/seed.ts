@@ -44,4 +44,11 @@ export const PLATFORM_DEMOS: PlatformDemo[] = [
   { exerciseName: 'Elevação de pernas na barra', youtubeId: 'Pr1ieGZ5atk', isPrimary: true },
   { exerciseName: 'Elevação de pernas na barra', youtubeId: 'X-ACS9vpRyU', isPrimary: false },
   { exerciseName: 'Abdominal na polia', youtubeId: 'kbwnfTu9p3M', isPrimary: true },
+  { exerciseName: 'Puxada frontal com elástico', youtubeId: 'x6E-PdBFVyo', isPrimary: true },
+  { exerciseName: 'Agachamento sissy', youtubeId: 'Aixl9EomrEg', isPrimary: true },
+  { exerciseName: 'Flexão nórdica', youtubeId: 'nS8vhbNUhpU', isPrimary: true },
+  { exerciseName: 'Crucifixo inverso com halteres', youtubeId: 'C9Q9so5Fqws', isPrimary: true },
+  { exerciseName: 'Abdução de quadril com elástico', youtubeId: 'Hq5yHf0wqeQ', isPrimary: true },
+  { exerciseName: 'Rotação de tronco com elástico', youtubeId: 'uA1DQk0JdOw', isPrimary: true },
+  { exerciseName: 'Coice de glúteo em quatro apoios', youtubeId: 'GlfmdgyONck', isPrimary: true },
 ];
