@@ -40,7 +40,6 @@ const EXTENSION_BY_MIME: Record<string, string> = {
 export interface AthletePreferenceReader {
   getOwnProfile: (athleteId: string) => Promise<{
     gender: 'male' | 'female' | null;
-    videoPerformerPref: 'same' | 'any';
   }>;
 }
 
@@ -98,7 +97,7 @@ export function createVideosService(deps: {
 
     const profile = await athletes.getOwnProfile(athleteId);
 
-    return profile.videoPerformerPref === 'same' && profile.gender ? profile.gender : undefined;
+    return profile.gender ?? undefined;
   }
 
   const withViewer = <T>(coachId: string | null, run: (tx: Database | Transaction) => Promise<T>) =>
@@ -326,14 +325,14 @@ export function createVideosService(deps: {
         : viewer.athleteId
           ? await repository.findAthleteCoachId(db, viewer.athleteId)
           : null;
-      const effectiveGender = performerGender ?? (await resolvePreferredGender(viewer.athleteId));
+      const preferredGender = performerGender ? undefined : await resolvePreferredGender(viewer.athleteId);
 
       const rows = await withViewer(coachId, async (tx) => {
         if (!(await repository.exerciseVisible(tx, coachId, exerciseId))) {
           throw new NotFoundError('EXERCISE_NOT_FOUND', 'Exercise not found.');
         }
 
-        return repository.listDemos(tx, exerciseId, coachId, effectiveGender);
+        return repository.listDemos(tx, exerciseId, coachId, performerGender, preferredGender);
       });
 
       return Promise.all(
