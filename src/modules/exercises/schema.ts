@@ -63,8 +63,13 @@ export const createExerciseBodySchema = z.object({
 
 export const updateExerciseBodySchema = createExerciseBodySchema.partial();
 
+export const exerciseListItemSchema = exerciseSchema.extend({
+  variationCount: z.number().int(),
+  baseName: z.string().nullable(),
+});
+
 export const exerciseListResponseSchema = z.object({
-  items: z.array(exerciseSchema),
+  items: z.array(exerciseListItemSchema),
   total: z.number().int(),
   limit: z.number().int(),
   offset: z.number().int(),

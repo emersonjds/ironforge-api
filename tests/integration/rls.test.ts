@@ -406,7 +406,8 @@ describe('row level security', () => {
     it('runs the exercises service inside the tenant so an unfiltered repository read stays scoped', async () => {
       const service = buildService({
         list: async (tx: Transaction) => {
-          const items = await tx.select().from(exercises).orderBy(exercises.name);
+          const rows = await tx.select().from(exercises).orderBy(exercises.name);
+          const items = rows.map((row) => ({ ...row, variationCount: 0, baseName: null }));
           return { items, total: items.length };
         },
       });

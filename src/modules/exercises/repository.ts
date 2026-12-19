@@ -1,4 +1,5 @@
-import { and, eq, ilike, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, ilike, isNull, or, sql } from 'drizzle-orm';
+import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core';
 import type { Database } from '../../shared/db/client.js';
 import { exercises } from '../../shared/db/schema/index.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
@@ -45,12 +46,16 @@ export async function seedGlobalExercises(db: Database) {
 export function createExercisesRepository() {
   return {
     async list(db: Db, coachId: string | null, query: ListExercisesQuery) {
-      const conditions = [
-        isNull(exercises.deletedAt),
-        coachId
-          ? or(isNull(exercises.ownerCoachId), eq(exercises.ownerCoachId, coachId))
-          : isNull(exercises.ownerCoachId),
-      ];
+      const visibleTo = (table: { deletedAt: AnyPgColumn; ownerCoachId: AnyPgColumn }) =>
+        and(
+          isNull(table.deletedAt),
+          coachId
+            ? or(isNull(table.ownerCoachId), eq(table.ownerCoachId, coachId))
+            : isNull(table.ownerCoachId),
+        );
+      const baseExercise = alias(exercises, 'base_exercise');
+      const variation = alias(exercises, 'variation');
+      const conditions = [visibleTo(exercises)];
 
       if (query.primaryMuscle) {
         conditions.push(eq(exercises.primaryMuscle, query.primaryMuscle));
@@ -88,8 +93,16 @@ export function createExercisesRepository() {
 
       const [items, totalRows] = await Promise.all([
         db
-          .select()
+          .select({
+            ...getTableColumns(exercises),
+            baseName: baseExercise.name,
+            variationCount: sql<number>`(${db
+              .select({ count: sql`count(*)::int` })
+              .from(variation)
+              .where(and(eq(variation.baseExerciseId, exercises.id), visibleTo(variation)))})`,
+          })
           .from(exercises)
+          .leftJoin(baseExercise, and(eq(baseExercise.id, exercises.baseExerciseId), visibleTo(baseExercise)))
           .where(where)
           .orderBy(exercises.name)
           .limit(query.limit)
