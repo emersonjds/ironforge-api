@@ -61,7 +61,7 @@ async function assignCustomExercise() {
     return response.json().items.map((item: { name: string }) => item.name) as string[];
   };
 
-  return { coach, assignedId, unassignedId, read, listedNames };
+  return { coach, assignmentId: assignment.json().id as string, assignedId, unassignedId, read, listedNames };
 }
 
 describe('coach custom exercise in a plan assigned to the athlete', () => {
@@ -73,6 +73,7 @@ describe('coach custom exercise in a plan assigned to the athlete', () => {
     expect(assigned.statusCode).toBe(200);
     expect(assigned.json().name).toBe('Assigned Curl');
     expect((await read(`/exercises/${unassignedId}`)).statusCode).toBe(404);
+    expect((await read(`/exercises/${unassignedId}/demos`)).statusCode).toBe(404);
     const names = await listedNames();
     expect(names).toContain('Assigned Curl');
     expect(names).not.toContain('Unassigned Curl');
@@ -92,6 +93,20 @@ describe('coach custom exercise in a plan assigned to the athlete', () => {
     expect(await listedNames()).toContain('Assigned Curl');
     expect((await read(`/exercises/${assignedId}/demos`)).statusCode).toBe(200);
     expect((await read(`/exercises/${assignedId}`, coach.accessToken)).statusCode).toBe(404);
+  });
+
+  it('keeps it readable for the athlete after the coach deletes the plan', async () => {
+    const { coach, assignmentId, assignedId, read, listedNames } = await assignCustomExercise();
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/assignments/${assignmentId}`,
+      headers: bearer(coach.accessToken),
+    });
+
+    expect(removed.statusCode).toBe(204);
+    expect((await read(`/exercises/${assignedId}`)).statusCode).toBe(200);
+    expect(await listedNames()).toContain('Assigned Curl');
   });
 
   it('never shows it to an athlete without that plan', async () => {

@@ -329,7 +329,7 @@ export function createVideosService(deps: {
 
       const athleteId = viewer.coachId ? undefined : viewer.athleteId;
       const isVisible = await withViewer(viewer.coachId ?? null, (tx) =>
-        repository.exerciseVisible(tx, coachId, exerciseId, athleteId),
+        repository.exerciseVisible(tx, viewer.coachId ?? null, exerciseId, athleteId),
       );
 
       if (!isVisible) {
