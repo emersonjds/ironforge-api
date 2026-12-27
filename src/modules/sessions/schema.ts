@@ -94,12 +94,14 @@ export const updateSessionBodySchema = z.object({
   bodyweightKg: z.number().positive().optional(),
 });
 
+const setWeightSchema = z.number().min(0).max(9999.99);
+
 export const logSetBodySchema = z.object({
   id: z.uuid().optional(),
   exerciseId: z.uuid(),
   setIndex: z.number().int().min(0),
   type: setTypeSchema.default('working'),
-  weight: z.number().positive(),
+  weight: setWeightSchema,
   reps: z.number().int().positive(),
   rir: z.number().int().min(0).max(10).optional(),
   restTakenSeconds: z.number().int().min(0).optional(),
@@ -110,7 +112,7 @@ export const logSetBodySchema = z.object({
 });
 
 export const updateSetBodySchema = z.object({
-  weight: z.number().positive().optional(),
+  weight: setWeightSchema.optional(),
   reps: z.number().int().positive().optional(),
   rir: z.number().int().min(0).max(10).optional(),
   restTakenSeconds: z.number().int().min(0).optional(),

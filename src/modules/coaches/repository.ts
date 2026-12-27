@@ -208,7 +208,7 @@ export function createCoachRepository(db: Database) {
           ),
         )
         .groupBy(sessions.athleteId, users.displayName, exercises.id, exercises.name)
-        .having(sql`${recentSessions} >= 3 and ${recentTop} <= ${earlierTop}`)
+        .having(sql`${recentSessions} >= 3 and ${recentTop} > 0 and ${recentTop} <= ${earlierTop}`)
         .orderBy(asc(users.displayName), sql`${recentTop} desc`, asc(exercises.name));
     },
 

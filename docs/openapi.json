@@ -14090,7 +14090,8 @@
                   },
                   "weight": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "minimum": 0,
+                    "maximum": 9999.99
                   },
                   "reps": {
                     "type": "integer",
@@ -14548,7 +14549,8 @@
                 "properties": {
                   "weight": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "minimum": 0,
+                    "maximum": 9999.99
                   },
                   "reps": {
                     "type": "integer",
