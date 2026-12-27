@@ -4,6 +4,8 @@
 - **Substitui:** [ADR 0004 — Cloud, IaC e deploy: GCP](../../../ironforge-web/docs/adr/0004-cloud-provider-gcp.md) **para a fase de validação apenas**
 - **Depende de:** [ADR 0005](../../../ironforge-web/docs/adr/0005-multi-tenant-rls.md) (RLS é critério eliminatório aqui), [ADR 0006](../../../ironforge-web/docs/adr/0006-offline-sync-contract.md), [ADR 0007](./0007-video-delivery.md)
 
+> **Update 2026-12-27:** the pilot runs on Railway (API, panel, landing page and Postgres), described in `.railway/railway.ts`. The migration command below was corrected to the compiled one.
+
 > Todos os preços foram consultados em **2026-08-25** nas páginas oficiais, com a fonte citada linha a linha. Preços de PaaS mudaram materialmente em 2025–2026 — reconferir antes de assinar.
 
 ---
@@ -20,7 +22,7 @@ Estado real do código hoje (verificado, não presumido):
 |---|---|
 | API | Fastify 5 + Node ≥22, `npm run build` → `tsc`, `npm start` → `node dist/server.js`, healthcheck `GET /health` |
 | **Dockerfile** | **não existe** (só `docker-compose.yml` para dev local) |
-| Migrations | `npm run db:migrate` → `src/shared/db/migrate.ts`, abre conexão com `max = 1` e fecha (`client.end()`) — já é um release command |
+| Migrations | `npm run db:migrate` → `src/shared/db/migrate.ts`, abre conexão com `max = 1` e fecha (`client.end()`). Usa `tsx`, ausente da imagem de produção: o release command é `node dist/shared/db/migrate.js` (`npm run db:migrate:prod`) |
 | Driver | `postgres` (postgres.js) + `drizzle-orm/postgres-js`; `createDatabase(url, max = 10)` — **pool client-side já existe** |
 | Tenancy | `src/shared/tenancy/with-tenant.ts`: `db.transaction()` → `select set_config('app.current_coach_id', $1, true)` → query |
 | Storage | `src/shared/storage/s3.ts`: `@aws-sdk/client-s3` com `forcePathStyle: true` + `getSignedUrl` — hoje contra MinIO |
@@ -44,7 +46,7 @@ Duas consequências disso governam a decisão:
 | Painel web | **Vercel Hobby** enquanto o beta for gratuito → **Fly.io** (2ª machine) quando cobrar | — | US$ 0 → US$ 5–9/mês |
 | Secrets | `fly secrets` | — | US$ 0 |
 | CI/CD | GitHub Actions → `flyctl deploy` | — | US$ 0 (repo público/free tier) |
-| Migrations | `release_command = "npm run db:migrate"` no `fly.toml` | — | — |
+| Migrations | `release_command = "node dist/shared/db/migrate.js"` no `fly.toml` | — | — |
 | Dev local | `docker-compose` (Postgres + MinIO) — **mantido como está** | — | — |
 
 **Fica de fora, deliberadamente:** IaC (Terraform/OpenTofu), CDN, transcodificação, Redis, WAF, pooler externo, réplicas, multi-região. Nenhum desses itens tem um segundo caso concreto em 200 usuários. Voltam com o ADR sucessor.

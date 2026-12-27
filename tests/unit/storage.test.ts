@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../../src/shared/config/env.js';
-import { resolveStorageClientConfig } from '../../src/shared/storage/s3.js';
+import { createStorage, resolveStorageClientConfig } from '../../src/shared/storage/s3.js';
 import { TEST_ENV } from '../helpers/env.js';
 
 function envWith(overrides: Partial<NodeJS.ProcessEnv>) {
@@ -58,5 +58,22 @@ describe('resolveStorageClientConfig', () => {
     );
 
     expect(config).toMatchObject({ forcePathStyle: false });
+  });
+});
+
+describe('createStorage', () => {
+  it('signs an upload url without a checksum the uploading client never computed', async () => {
+    const storage = createStorage(
+      envWith({
+        STORAGE_ENDPOINT: 'http://localhost:9000',
+        STORAGE_ACCESS_KEY: 'key',
+        STORAGE_SECRET_KEY: 'secret',
+      }),
+    );
+
+    const uploadUrl = await storage?.presignPut('videos/squat.mp4', 'video/mp4', 23, 60);
+
+    expect(uploadUrl).toContain('X-Amz-Signature');
+    expect(uploadUrl).not.toContain('checksum');
   });
 });
