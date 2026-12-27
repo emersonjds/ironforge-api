@@ -2720,7 +2720,7 @@
         "tags": [
           "coaches"
         ],
-        "description": "Reasons: `inactive` when an athlete with an active plan has no ended session in the last `inactiveDays` days (`days` since the last one, null if never trained); `load_stalled` when an exercise was logged in at least 3 distinct ended sessions in the last 21 days and its top set weight there is at most the top weight of the 21 days before (which must have at least one set), at most 2 per athlete, heaviest first; `plan_ending` when an active plan ends in the next 14 days. Only athletes with a reason, inactive first (never trained, then most days), then load_stalled, then plan_ending; at most 50.",
+        "description": "Reasons: `inactive` when an athlete with an active plan has no ended session in the last `inactiveDays` days (`days` since the last one, null if never trained); `load_stalled` when an exercise was logged in at least 3 distinct ended sessions in the last 21 days and its top set weight there is at most the top weight of the 21 days before (which must have at least one set), ignoring exercises logged only at zero load, at most 2 per athlete, heaviest first; `plan_ending` when an active plan ends in the next 14 days. Only athletes with a reason, inactive first (never trained, then most days), then load_stalled, then plan_ending; at most 50.",
         "parameters": [
           {
             "schema": {
