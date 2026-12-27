@@ -3,6 +3,11 @@ import { loadEnv } from '../src/shared/config/env.js';
 import { createDatabase } from '../src/shared/db/client.js';
 import { buildApp } from '../src/shared/http/app.js';
 
+const CONTRACT_SERVERS = [
+  { url: 'https://api-production-2a7c791b.up.railway.app', description: 'Production' },
+  { url: 'http://localhost:3333', description: 'Local' },
+];
+
 const env = loadEnv({
   ...process.env,
   NODE_ENV: 'test',
@@ -16,7 +21,8 @@ const app = await buildApp({ env, db });
 await app.ready();
 
 await mkdir('docs', { recursive: true });
-await writeFile('docs/openapi.json', `${JSON.stringify(app.swagger(), null, 2)}\n`);
+const contract = { ...app.swagger(), servers: CONTRACT_SERVERS };
+await writeFile('docs/openapi.json', `${JSON.stringify(contract, null, 2)}\n`);
 
 await app.close();
 await client.end();

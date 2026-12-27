@@ -24749,7 +24749,12 @@
   },
   "servers": [
     {
-      "url": "http://localhost:3333"
+      "url": "https://api-production-2a7c791b.up.railway.app",
+      "description": "Production"
+    },
+    {
+      "url": "http://localhost:3333",
+      "description": "Local"
     }
   ],
   "tags": [

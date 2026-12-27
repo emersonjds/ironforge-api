@@ -33,7 +33,7 @@ jobs:
           --health-retries 10
 
       storage:
-        image: rustfs/rustfs:latest
+        image: rustfs/rustfs:1.1.0
         env:
           RUSTFS_ACCESS_KEY: ironforge
           RUSTFS_SECRET_KEY: ironforge-secret

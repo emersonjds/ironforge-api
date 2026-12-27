@@ -34,6 +34,8 @@ export function resolveStorageClientConfig(env: Env): S3ClientConfig | null {
     endpoint: env.STORAGE_ENDPOINT,
     region: env.STORAGE_REGION,
     forcePathStyle: env.STORAGE_FORCE_PATH_STYLE ?? Boolean(env.STORAGE_ENDPOINT),
+    // The SDK default signs the checksum of an empty body into presigned PUT urls.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
     credentials: {
       accessKeyId: env.STORAGE_ACCESS_KEY,
       secretAccessKey: env.STORAGE_SECRET_KEY,
