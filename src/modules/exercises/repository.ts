@@ -1,5 +1,6 @@
 import { and, eq, getTableColumns, ilike, isNull, or, sql } from 'drizzle-orm';
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core';
+import { isInPlanAssignedTo } from '../../shared/db/assigned-exercises.js';
 import type { Database } from '../../shared/db/client.js';
 import { exercises } from '../../shared/db/schema/index.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
@@ -9,6 +10,20 @@ import { GLOBAL_EXERCISES } from './seed.js';
 type Db = Database | Transaction;
 
 export type ExerciseRecord = typeof exercises.$inferSelect;
+
+export type ExerciseViewer = { coachId?: string; athleteId?: string };
+
+function visibleTo(
+  { coachId, athleteId }: ExerciseViewer,
+  table: { id: AnyPgColumn; deletedAt: AnyPgColumn; ownerCoachId: AnyPgColumn },
+) {
+  const inLibrary = and(
+    isNull(table.deletedAt),
+    coachId ? or(isNull(table.ownerCoachId), eq(table.ownerCoachId, coachId)) : isNull(table.ownerCoachId),
+  );
+
+  return athleteId && !coachId ? or(inLibrary, isInPlanAssignedTo(athleteId, table.id)) : inLibrary;
+}
 
 export async function seedGlobalExercises(db: Database) {
   for (const { baseExerciseName: _baseExerciseName, ...exercise } of GLOBAL_EXERCISES) {
@@ -45,17 +60,11 @@ export async function seedGlobalExercises(db: Database) {
 
 export function createExercisesRepository() {
   return {
-    async list(db: Db, coachId: string | null, query: ListExercisesQuery) {
-      const visibleTo = (table: { deletedAt: AnyPgColumn; ownerCoachId: AnyPgColumn }) =>
-        and(
-          isNull(table.deletedAt),
-          coachId
-            ? or(isNull(table.ownerCoachId), eq(table.ownerCoachId, coachId))
-            : isNull(table.ownerCoachId),
-        );
+    async list(db: Db, viewer: ExerciseViewer, query: ListExercisesQuery) {
+      const { coachId } = viewer;
       const baseExercise = alias(exercises, 'base_exercise');
       const variation = alias(exercises, 'variation');
-      const conditions = [visibleTo(exercises)];
+      const conditions = [visibleTo(viewer, exercises)];
 
       if (query.primaryMuscle) {
         conditions.push(eq(exercises.primaryMuscle, query.primaryMuscle));
@@ -99,10 +108,13 @@ export function createExercisesRepository() {
             variationCount: sql<number>`(${db
               .select({ count: sql`count(*)::int` })
               .from(variation)
-              .where(and(eq(variation.baseExerciseId, exercises.id), visibleTo(variation)))})`,
+              .where(and(eq(variation.baseExerciseId, exercises.id), visibleTo(viewer, variation)))})`,
           })
           .from(exercises)
-          .leftJoin(baseExercise, and(eq(baseExercise.id, exercises.baseExerciseId), visibleTo(baseExercise)))
+          .leftJoin(
+            baseExercise,
+            and(eq(baseExercise.id, exercises.baseExerciseId), visibleTo(viewer, baseExercise)),
+          )
           .where(where)
           .orderBy(exercises.name)
           .limit(query.limit)
@@ -113,19 +125,11 @@ export function createExercisesRepository() {
       return { items, total: totalRows[0]?.total ?? 0 };
     },
 
-    async findVisibleById(db: Db, coachId: string | null, id: string) {
+    async findVisibleById(db: Db, viewer: ExerciseViewer, id: string) {
       const [row] = await db
         .select()
         .from(exercises)
-        .where(
-          and(
-            eq(exercises.id, id),
-            isNull(exercises.deletedAt),
-            coachId
-              ? or(isNull(exercises.ownerCoachId), eq(exercises.ownerCoachId, coachId))
-              : isNull(exercises.ownerCoachId),
-          ),
-        )
+        .where(and(eq(exercises.id, id), visibleTo(viewer, exercises)))
         .limit(1);
 
       return row;

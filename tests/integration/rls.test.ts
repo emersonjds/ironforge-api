@@ -412,7 +412,7 @@ describe('row level security', () => {
         },
       });
 
-      const page = await service.list(COACH_A, { limit: 50, offset: 0 });
+      const page = await service.list({ coachId: COACH_A }, { limit: 50, offset: 0 });
 
       expect(page.items.map((exercise) => exercise.name)).toEqual(['A press', 'Catalog press']);
     });
@@ -425,7 +425,7 @@ describe('row level security', () => {
         },
       });
 
-      await expect(service.getById(COACH_B, EXERCISE_A)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(service.getById({ coachId: COACH_B }, EXERCISE_A)).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('answers 404 when an unfiltered update reaches another coach exercise', async () => {

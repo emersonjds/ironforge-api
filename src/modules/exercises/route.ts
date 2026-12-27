@@ -26,15 +26,15 @@ export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: {
         tags: ['exercises'],
         operationId: 'listExercises',
-        summary: 'List exercises visible to the authenticated coach',
+        summary: 'List exercises visible to the caller',
         description:
-          'Open to both coach and athlete callers; each sees their own custom exercises plus the global catalog.',
+          'A coach sees the global catalog plus their own custom exercises. An athlete sees the global catalog plus every exercise in a plan assigned to them, including one the coach deleted later.',
         security: [{ bearerAuth: [] }],
         querystring: listExercisesQuerySchema,
         response: { 200: exerciseListResponseSchema, ...errorResponses(401) },
       },
     },
-    async (request) => service.list(request.user.coachId ?? null, request.query),
+    async (request) => service.list(request.user, request.query),
   );
 
   app.get(
@@ -44,13 +44,13 @@ export const exercisesRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: {
         tags: ['exercises'],
         operationId: 'getExercise',
-        summary: 'Get one exercise visible to the authenticated coach',
+        summary: 'Get one exercise visible to the caller',
         security: [{ bearerAuth: [] }],
         params: exerciseIdParamsSchema,
         response: { 200: exerciseSchema, ...errorResponses(401, 404) },
       },
     },
-    async (request) => service.getById(request.user.coachId ?? null, request.params.id),
+    async (request) => service.getById(request.user, request.params.id),
   );
 
   app.post(
