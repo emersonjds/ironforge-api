@@ -1,4 +1,5 @@
 import { and, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
+import { isInPlanAssignedTo } from '../../shared/db/assigned-exercises.js';
 import type { Database } from '../../shared/db/client.js';
 import { exerciseDemos, exercises, users, videos } from '../../shared/db/schema/index.js';
 import type { Transaction } from '../../shared/tenancy/with-tenant.js';
@@ -134,17 +135,20 @@ export function createVideosRepository() {
       return row?.coachId ?? null;
     },
 
-    async exerciseVisible(db: Db, coachId: string | null, exerciseId: string) {
+    async exerciseVisible(db: Db, coachId: string | null, exerciseId: string, athleteId?: string) {
+      const inLibrary = and(
+        isNull(exercises.deletedAt),
+        coachId
+          ? or(isNull(exercises.ownerCoachId), eq(exercises.ownerCoachId, coachId))
+          : isNull(exercises.ownerCoachId),
+      );
       const [row] = await db
         .select({ id: exercises.id })
         .from(exercises)
         .where(
           and(
             eq(exercises.id, exerciseId),
-            isNull(exercises.deletedAt),
-            coachId
-              ? or(isNull(exercises.ownerCoachId), eq(exercises.ownerCoachId, coachId))
-              : isNull(exercises.ownerCoachId),
+            athleteId ? or(inLibrary, isInPlanAssignedTo(athleteId, exercises.id)) : inLibrary,
           ),
         )
         .limit(1);

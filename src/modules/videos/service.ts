@@ -327,13 +327,18 @@ export function createVideosService(deps: {
           : null;
       const preferredGender = performerGender ? undefined : await resolvePreferredGender(viewer.athleteId);
 
-      const rows = await withViewer(coachId, async (tx) => {
-        if (!(await repository.exerciseVisible(tx, coachId, exerciseId))) {
-          throw new NotFoundError('EXERCISE_NOT_FOUND', 'Exercise not found.');
-        }
+      const athleteId = viewer.coachId ? undefined : viewer.athleteId;
+      const isVisible = await withViewer(viewer.coachId ?? null, (tx) =>
+        repository.exerciseVisible(tx, coachId, exerciseId, athleteId),
+      );
 
-        return repository.listDemos(tx, exerciseId, coachId, performerGender, preferredGender);
-      });
+      if (!isVisible) {
+        throw new NotFoundError('EXERCISE_NOT_FOUND', 'Exercise not found.');
+      }
+
+      const rows = await withViewer(coachId, (tx) =>
+        repository.listDemos(tx, exerciseId, coachId, performerGender, preferredGender),
+      );
 
       return Promise.all(
         rows.map(async ({ demo, video, coach }) => ({
