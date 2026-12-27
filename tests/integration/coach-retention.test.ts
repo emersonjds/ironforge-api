@@ -171,6 +171,19 @@ describe('coach retention radar', () => {
     ]);
   });
 
+  it('does not flag bodyweight exercises, whose load is always zero', async () => {
+    const coach = await registerCoach(app);
+    const coachId = coach.user.coachId;
+    const ana = await seedAthlete(coachId, 'Ana');
+    await seedPlan(coachId, ana, '2026-06-01');
+    const pullUp = await seedExercise('Pull Up');
+    for (const day of ['2026-05-10', '2026-05-25', '2026-06-01', '2026-06-08']) {
+      await seedSet(await seedSession(ana, `${day}T12:00:00Z`), pullUp, 0);
+    }
+
+    expect((await getRetention(coach.accessToken)).json().items).toEqual([]);
+  });
+
   it('flags plans ending in 14 days and groups every reason of an athlete in one item', async () => {
     const coach = await registerCoach(app);
     const coachId = coach.user.coachId;
