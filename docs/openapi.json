@@ -5549,11 +5549,11 @@
     "/exercises": {
       "get": {
         "operationId": "listExercises",
-        "summary": "List exercises visible to the authenticated coach",
+        "summary": "List exercises visible to the caller",
         "tags": [
           "exercises"
         ],
-        "description": "Open to both coach and athlete callers; each sees their own custom exercises plus the global catalog.",
+        "description": "A coach sees the global catalog plus their own custom exercises. An athlete sees the global catalog plus every exercise in a plan assigned to them, including one the coach deleted later.",
         "parameters": [
           {
             "schema": {
@@ -6561,7 +6561,7 @@
     "/exercises/{id}": {
       "get": {
         "operationId": "getExercise",
-        "summary": "Get one exercise visible to the authenticated coach",
+        "summary": "Get one exercise visible to the caller",
         "tags": [
           "exercises"
         ],

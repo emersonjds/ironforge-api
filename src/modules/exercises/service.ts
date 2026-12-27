@@ -1,13 +1,13 @@
 import type { Database } from '../../shared/db/client.js';
 import { ForbiddenError, NotFoundError } from '../../shared/http/errors.js';
 import { type Transaction, withTenant } from '../../shared/tenancy/with-tenant.js';
-import type { ExercisesRepository } from './repository.js';
+import type { ExercisesRepository, ExerciseViewer } from './repository.js';
 import type { CreateExerciseBody, ListExercisesQuery, UpdateExerciseBody } from './schema.js';
 
 export function createExercisesService(deps: { db: Database; repository: ExercisesRepository }) {
   const { db, repository } = deps;
 
-  const withViewer = <T>(coachId: string | null, run: (tx: Database | Transaction) => Promise<T>) =>
+  const withViewer = <T>({ coachId }: ExerciseViewer, run: (tx: Database | Transaction) => Promise<T>) =>
     coachId ? withTenant(db, coachId, run) : run(db);
 
   async function requireOwnedExercise(tx: Transaction, coachId: string, id: string) {
@@ -35,20 +35,20 @@ export function createExercisesService(deps: { db: Database; repository: Exercis
   ) {
     if (!baseExerciseId) return;
 
-    if (!(await repository.findVisibleById(tx, coachId, baseExerciseId))) {
+    if (!(await repository.findVisibleById(tx, { coachId }, baseExerciseId))) {
       throw new NotFoundError('BASE_EXERCISE_NOT_FOUND', 'Base exercise not found.');
     }
   }
 
   return {
-    async list(coachId: string | null, query: ListExercisesQuery) {
-      const { items, total } = await withViewer(coachId, (tx) => repository.list(tx, coachId, query));
+    async list(viewer: ExerciseViewer, query: ListExercisesQuery) {
+      const { items, total } = await withViewer(viewer, (tx) => repository.list(tx, viewer, query));
 
       return { items, total, limit: query.limit, offset: query.offset };
     },
 
-    async getById(coachId: string | null, id: string) {
-      const exercise = await withViewer(coachId, (tx) => repository.findVisibleById(tx, coachId, id));
+    async getById(viewer: ExerciseViewer, id: string) {
+      const exercise = await withViewer(viewer, (tx) => repository.findVisibleById(tx, viewer, id));
 
       if (!exercise) {
         throw new NotFoundError('EXERCISE_NOT_FOUND', 'Exercise not found.');

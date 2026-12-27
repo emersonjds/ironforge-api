@@ -74,3 +74,49 @@ SEED_DEMO_PASSWORD=$(openssl rand -base64 24) npm run db:seed:demo
 2. `GET /docs` (Swagger UI) só existe fora de produção — com `NODE_ENV=production` ele fica desligado de propósito, não é bug se der 404.
 3. Para validar contrato contra o painel web ou o app, use o `docs/openapi.json` do repo — em produção o Swagger UI fica desligado, não existe rota HTTP servindo o JSON.
 4. `docker logs` (ou o painel de logs da plataforma) não deve ter nenhum erro de conexão com `DATABASE_URL` nem de `Invalid environment configuration` (erro do `loadEnv` quando falta variável obrigatória).
+
+## 6. Backup and restore
+
+Railway backs up the Postgres volume on three schedules, active since 2026-12-14:
+
+| Schedule | Kept for |
+|---|---|
+| Daily | 6 days |
+| Weekly | 27 days |
+| Monthly | 89 days |
+
+The most data a restore can lose is one day. Point-in-time recovery is available (`railway postgres pitr enable --service Postgres`) and is off during the pilot: it adds a bucket, a recurring cost and a database redeploy.
+
+Check the schedules and the backups:
+
+```bash
+railway postgres pitr schedule list --service Postgres
+railway postgres pitr backup list --service Postgres
+```
+
+### Restore into a new service (production untouched)
+
+1. Get the volume instance id:
+
+   ```bash
+   railway api 'query($e:String!){environment(id:$e){volumeInstances{edges{node{id serviceId}}}}}' --raw-var e=<environment-id>
+   ```
+
+2. Restore the chosen backup. `NEW_SERVICE` matters: the default, `IN_PLACE`, swaps the production volume.
+
+   ```bash
+   railway api 'mutation($b:String!,$v:String!){volumeInstanceBackupRestore(volumeInstanceBackupId:$b,volumeInstanceId:$v,destination:NEW_SERVICE){workflowId}}' --raw-var b=<backup-id> --raw-var v=<volume-instance-id>
+   ```
+
+3. The new service `Postgres-restored-<date>` arrives as a staged change. Review it in the dashboard (it must only create that service) and deploy it.
+4. Compare it with production, running the same query on both services:
+
+   ```bash
+   railway ssh --service <service> -- psql -U postgres -d railway -Atc "select count(*) from load_history_entries"
+   ```
+
+5. For a test, delete the restored service and its volume. For a real recovery, point `DATABASE_URL` of the `api` service at the restored one and redeploy.
+
+### Last test
+
+2026-12-27, backup of the same day at 11:22 UTC: 20 s to restore the volume and 15 s to deploy the service. Users, exercises, sessions, set logs, load history, assigned plans and migrations had the same counts as production, and the load history had the same hash.
