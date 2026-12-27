@@ -241,6 +241,42 @@ describe('sessions', () => {
     expect(history.json()[0]).toMatchObject({ weight: 110 });
   });
 
+  it('accepts a bodyweight set at zero load and rejects loads the column cannot hold', async () => {
+    const athlete = await registerAthlete(app);
+    const exercise = await seedExercise();
+    const start = await app.inject({
+      method: 'POST',
+      url: '/sessions',
+      headers: bearer(athlete.accessToken),
+      payload: { startedAt: new Date().toISOString() },
+    });
+    const logSet = (overrides: Partial<Record<string, unknown>>) =>
+      app.inject({
+        method: 'POST',
+        url: `/sessions/${start.json().id}/sets`,
+        headers: bearer(athlete.accessToken),
+        payload: logSetPayload({ exerciseId: exercise.id, ...overrides }),
+      });
+
+    const bodyweight = await logSet({ weight: 0 });
+    expect(bodyweight.statusCode).toBe(201);
+    expect(bodyweight.json()).toMatchObject({ weight: 0, reps: 8 });
+
+    const loaded = await logSet({ weight: 10, setIndex: 1 });
+    const corrected = await app.inject({
+      method: 'PATCH',
+      url: `/sets/${loaded.json().id}`,
+      headers: bearer(athlete.accessToken),
+      payload: { weight: 0 },
+    });
+    expect(corrected.statusCode).toBe(200);
+    expect(corrected.json()).toMatchObject({ weight: 0, originalWeight: 10 });
+
+    expect((await logSet({ weight: -1, setIndex: 2 })).statusCode).toBe(422);
+    expect((await logSet({ weight: 10_000, setIndex: 2 })).statusCode).toBe(422);
+    expect((await logSet({ reps: 0, setIndex: 2 })).statusCode).toBe(422);
+  });
+
   it('corrects reps and rir without touching the weight', async () => {
     const athlete = await registerAthlete(app);
     const exercise = await seedExercise();
